@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="mn">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Цаст хот • Шинэ жилийн аялал</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#203251,#080e20 75%);color:#fff;font:16px Arial,sans-serif;min-height:100vh;display:grid;place-items:center}
+main{width:min(1310px,96vw);padding:20px 0}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:clamp(22px,4vw,36px);margin:6px 0 16px;letter-spacing:-1px}
+small{font:bold 12px monospace;letter-spacing:2px;color:#78f4df}
+canvas{width:100%;display:block;border-radius:16px;border:2px solid #405172;background:#152139;touch-action:manipulation}
+footer{padding:18px;background:#17253e;border-radius:16px;margin-top:10px}
+button{font:bold 16px Arial;border:0;border-radius:12px;padding:16px 22px;color:#172036;background:#ffd253;cursor:pointer;box-shadow:0 4px #bc782c;touch-action:manipulation}
+button:active{transform:translateY(3px)}#reset{color:#ccd9ef;background:#243651;box-shadow:none;font-size:14px;padding:11px}
+#hint{color:#b9c9e2;font-size:14px;margin-top:6px}#task{font-size:19px}
+@media(max-width:650px){footer{display:grid}header button{white-space:nowrap}#task{font-size:16px}}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}
+aside{background:#14223b;border:1px solid #394c69;border-radius:16px;padding:20px 14px;display:flex;flex-direction:column}
+h2{font-size:22px;margin:0 10px 14px}
+ol{list-style:none;display:grid;flex:1;margin:0;padding:0}
+li{position:relative;display:flex}.stop{background:transparent;color:inherit;box-shadow:none;text-align:left;width:100%}.stop:hover{background:#75fadb18}.stop strong,.stop span{font-weight:400}li::after{pointer-events:none}.stop{display:flex;gap:12px;align-items:center;padding:12px 9px;border-radius:10px}
+li:not(:last-child)::after{content:"";position:absolute;left:25px;top:calc(50% + 19px);height:calc(100% - 38px);border-left:2px dashed #526583}
+li i{display:grid;place-items:center;width:34px;height:34px;background:#293c59;border-radius:50%;font:700 15px monospace}
+li span{display:block;font-size:13px;margin-top:5px;color:#b4c5df}
+li.done i{color:#78f4df}li.done::after{border-color:#78f4df}
+li[aria-current]{background:#263952;color:#ffda74}
+li[aria-current] i{background:#ffd253;color:#122038}
+li[aria-current] span{color:white}
+#go{white-space:nowrap}
+@media(max-width:950px){.layout{grid-template-columns:1fr}aside{padding:14px}.stop{padding-block:8px}h2{margin-bottom:6px}}
+</style>
+<main>
+<header><div><small>❄ 2027 • ШИНЭ ЖИЛ</small><h1>Цаст хотын үдэш</h1></div><button id="reset">↻ Эхнээс нь</button></header>
+<div class="layout"><section>
+<canvas width="960" height="580" aria-label="Шинэ жилийн хөтөлбөр ба хоёр XL-VAN"></canvas>
+<footer><div aria-live="polite"><b id="task"></b><div id="hint"></div></div><button id="go"></button></footer></section>
+<aside><h2>Хөтөлбөр</h2>
+<ol>
+<li><button class="stop"><i>01</i><strong><b>Оффист цуглах</b><span>Z Business Center · 100 м²</span></strong></button></li>
+<li><button class="stop"><i>02</i><strong><b>Kitchen Studio</b><span>Хоол хийх, зооглох, дарс амсах</span></strong></button></li>
+<li><button class="stop"><i>03</i><strong><b>Highland Park Mongolia</b><span>Баярын оройн зоог</span></strong></button></li>
+</ol></aside></div>
+</main>
+<script src="interiors.js"></script>
+<script>
+const $=s=>document.querySelector(s), c=$('canvas').getContext('2d')
+const buttons=[...document.querySelectorAll('.stop')]
+const names=['Z Business Center','Kitchen Studio','Highland Park Mongolia']
+const duration=2000
+let entered=performance.now()
+let room=0,target=0,started=0
+function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+function ui(){
+ const busy=room!==target
+ buttons.forEach((button,i)=>{
+  const row=button.parentElement
+  row.classList.toggle('done',i<target)
+  if(i===target)row.setAttribute('aria-current','step')
+  else row.removeAttribute('aria-current')
+ })
+ $('#task').textContent=names[target]
+ $('#hint').textContent=busy?'Хоёр XL-VAN замдаа явж байна.':'Хөтөлбөрөөс очих газраа сонгоорой.'
+ $('#go').disabled=busy
+ $('#go').textContent=busy?'Замдаа…':room===2?'Эхнээс нь':'Дараагийн газар руу'
+}
+function selectStop(i){
+ if(target===i)return
+ target=i;started=performance.now();ui()
+}
+buttons.forEach((b,i)=>b.onclick=()=>selectStop(i))
+$('#reset').onclick=()=>{room=target=0;entered=performance.now();ui()}
+$('#go').onclick=()=>room===2?$('#reset').click():selectStop(room+1)
+document.addEventListener('keydown',e=>{
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)$('#go').click()}
+})
+function loading(p){
+ const night='#101b34',ice='#eff8ff',gold='#ffd253'
+ box(0,0,960,580,night)
+ c.save();c.scale(4,4)
+ for(let i=0;i<90;i++)box((i*83+240-Math.floor(p*90))%240,(i*43+Math.floor(p*(20+i%40)))%145,1,1,'#b5d3ff77')
+ box(0,86,240,2,ice);box(0,88,240,13,'#304563');box(0,101,240,2,ice)
+ for(let i=0;i<12;i++)box(i*24-Math.floor(p*240)%24,94,12,1,ice)
+ function van(x,color){
+  c.save();c.translate(x,Math.round(Math.sin(p*38+x*.1)))
+  box(0,66,46,19,color);box(3,64,36,2,color);box(46,71,5,14,color)
+  box(51,76,4,9,color);box(0,79,55,2,'#ed9444')
+  for(let a of [3,13,23,36]){
+   box(a,68,8,8,night);box(a+1,69,4,2,'#719bc0')
+  }
+  box(44,71,4,5,night);box(53,78,3,3,ice);box(0,77,2,4,'#fc5764')
+  box(16,61,11,4,gold)
+  for(let a of [6,38]){
+   box(a,82,10,8,night);box(a+1,81,8,10,night);box(a+3,84,4,4,'#8ba3b8')
+  }
+  c.restore()
+ }
+ const shift=Math.round(46*(p-.5))
+ van(53+shift,ice);van(132+shift,gold)
+ box(50,116,140,2,'#384a68');box(50,116,Math.round(140*p),2,gold)
+ c.restore()
+ c.fillStyle=ice;c.textAlign='center';c.font='bold 34px Arial'
+ c.fillText(names[target]+' руу явж байна',480,157)
+}
+function frame(now){
+ const p=Math.max(0,(now-started)/duration)
+ if(room!==target&&p>=1){room=target;entered=now;ui()}
+ if(room===target)interior(room,Math.max(0,now-entered)/1000)
+ else loading(p)
+ requestAnimationFrame(frame)
+}
+ui();requestAnimationFrame(frame)
+</script>
+</html>
