@@ -7,11 +7,11 @@ const staff=[3,1,2,4,5,6,13,7,9,14,10,11,8,12].map(photo=>({
 }))
 async function preparePortraits(loadPortrait){
  await Promise.all(staff.map(async guest=>{
-  if(!guest.portrait)guest.portrait=await loadPortrait(guest.photo)
+  guest.portrait=await loadPortrait(guest.photo)
  }))
 }
 const featuredGuest=9
-function interior(room,time){
+function interior(room,time,pointer){
  const ink='#181b35',ice='#d8f1ff',cream='#fff3ce',red='#ed5963',amber='#ffc65c',teal='#41cfb9'
  const kitchen=room===1,party=room===2
  const r=(x,y,w,h,color)=>box(Math.round(x),Math.round(y),w,h,color)
@@ -78,7 +78,6 @@ function interior(room,time){
    }
   }
   spark(x,y-68);r(x-1,y-68,3,3,amber)
-  for(let i=0;i<3;i++){r(x-17+i*12,y-5,11,9,i===1?teal:red);r(x-13+i*12,y-5,2,9,amber)}
  }
  function studio(){
   const dark='#332a2c',brass='#936143',light='#fff9e4'
@@ -194,7 +193,7 @@ function interior(room,time){
   }
   c.restore()
  }
- function person(x,y,id,dir,action,giftTime=0){
+ function person(x,y,id,dir,action){
   const featured=id===featuredGuest
   const coat=['#d65561','#24ab9e','#7363ba','#d57a36','#407ab5','#ba5986','#418381','#9e5258','#b98027','#252433','#297d9b','#cb6952','#8b559d','#38a077'][id]
   const skin=featured?'#ef9e84':'#f6ab79'
@@ -215,19 +214,16 @@ function interior(room,time){
   r(-3,-38,7,6,skin)
   const cooking=kitchen && !['meal','walk','carry'].includes(action)
   const clink=action==='toast'?Math.min(1,(1-Math.cos(time*2.5))*.6):0
-  const giftPhase=giftTime%5
-  const lidLift=action==='gift'?Math.min(1,Math.max(0,giftPhase-1)*1.6,Math.max(0,4.5-giftPhase)*1.8):0
   let tilt=.04*Math.sin(time*3+id)
   if(moving)tilt=.055*stride
   else if(cooking)tilt=.09+.04*Math.sin(time*5+id)
-  else if(action==='gift')tilt=.12-.16*lidLift
   else if(action==='toast')tilt=.09*clink
   head(id,tilt,cooking)
   if(cooking){
    r(-8,-30,16,16,ice);r(-5,-25,10,6,'#9db6c5')
   }
   if(party){const bow=featured?red:ink;r(-4,-33,4,3,bow);r(2,-33,4,3,bow);r(0,-32,2,2,amber)}
-  if(action!=='carry'&&action!=='gift'){
+  if(action!=='carry'){
    const swing=action==='walk'?Math.round(6*stride):0
    line(-11,-31,-11+swing,-21,coat,5);r(-11+swing,-19,5,5,skin)
   }
@@ -261,25 +257,6 @@ function interior(room,time){
   }
   let u=16,v=-24
   if(action==='walk'){u=10-6*stride;v=-19-3*Math.abs(stride)}
-  if(action==='gift'){
-   const lift=lidLift
-   const paper=[teal,red,'#8f64d5'][id%3]
-   const lid=-25-lift*8
-   line(-9,-28,-6,-17,coat,5);line(8,-29,20,lid+1,coat,5)
-   r(-5,-22,26,17,paper);r(-5,-22,26,3,ink);r(6,-20,5,15,amber)
-   if(lift>.4){
-    r(2,-22-9*lift,12,9*lift,cream);r(5,-22-7*lift,6,3,red)
-    for(let k=0;k<6;k++){
-     const a=(time*1.2+k/6)%1
-     r(9+(k%2?1:-1)*(11+a*13),-24-a*25,2,3,[red,amber,teal][k%3])
-    }
-    spark(24,lid-5)
-   }
-   r(-7,lid,30,5,paper);r(6,lid,5,5,amber)
-   r(1,lid-4,6,4,amber);r(10,lid-4,6,4,amber)
-   r(19,lid,5,5,skin);r(-7,-16,5,5,skin)
-   c.restore();return
-  }
   if(action==='wave') {u=17+4*Math.sin(time*6+id);v=-42}
   if(action==='toast'){
    u=16+8*clink;v=-28-10*clink-bob
@@ -345,6 +322,90 @@ function interior(room,time){
   for(let i=0;i<6;i++)seat(70+i*52,211,8+i,i<3?1:-1)
   c.restore()
  }
+ function mysteryPouch(){
+  const shade='#570f2a',velvet='#c51236',light='#fc4951'
+  r(-6,0,4,2,velvet);r(-1,0,3,3,light);r(3,0,3,2,velvet)
+  r(-5,1,10,2,shade);r(-4,1,3,2,light);r(1,1,3,2,velvet)
+  r(-4,3,8,2,amber);r(-3,3,5,1,cream)
+  r(4,2,3,2,amber);r(5,4,1,3,amber)
+  r(-5,5,10,1,shade);r(-7,6,14,2,shade)
+  r(-9,8,18,8,shade);r(-8,8,14,8,velvet);r(-5,6,9,2,velvet)
+  r(4,7,2,8,'#8e1030');r(6,10,1,4,light)
+  r(-7,9,2,4,light);r(-5,7,2,2,light)
+  // Gold star seal.
+  r(-1,6,2,7,amber);r(-4,9,8,2,amber);r(-2,8,4,4,cream)
+  r(-3,12,2,2,amber);r(1,12,2,2,amber)
+ }
+ function mysteryGift(sx){
+  const phase=time%3
+  function ease(start,end){
+   const t=Math.max(0,Math.min(1,(phase-start)/(end-start)))
+   return t*t*(3-2*t)
+  }
+  const shake=(ease(.6,.72)-ease(.88,1))*Math.sin(phase*10*Math.PI)
+  const lid=ease(1,1.6)-ease(2.2,2.8)
+  const pop=ease(1.25,1.5)-ease(1.5,1.78)
+  const squash=.07*(ease(.65,.96)-ease(.96,1.13))-.035*(ease(1,1.18)-ease(1.18,1.4))
+  const rise=ease(1.18,1.72)-ease(2.08,2.62)
+  c.save();c.translate(27,88);c.scale(.8/sx,.8)
+  let hover=0
+  if(pointer){
+   // Test in canvas pixels before scaling so the hover area stays stable.
+   c.beginPath();c.rect(-11,-8-6.4*lid,22,19+6.4*lid)
+   const over=c.isPointInPath(pointer.x,pointer.y)
+   pointer.giftHover+=(Number(over)-pointer.giftHover)*(1-Math.exp(-pointer.elapsed/85))
+   hover=pointer.giftHover
+  }
+  function outline(x,y,w,h){
+   if(hover<.01)return
+   c.save()
+   c.globalAlpha=hover
+   c.strokeStyle='#ffdf81';c.lineWidth=.7
+   c.shadowColor=amber;c.shadowBlur=6
+   c.strokeRect(x,y,w,h)
+   c.restore()
+  }
+  r(-10,9,21,2,'#844441')
+  // Rock around the base, keeping the shadow still.
+  c.translate(0,10);c.rotate(.055*shake)
+  c.scale(1+.1*hover+squash,1+.1*hover-squash);c.translate(0,-10)
+  r(-9,-1,18,4,'#711739')
+  if(lid>0){
+   c.save();c.globalAlpha=lid
+   const glow=c.createRadialGradient(0,0,0,0,0,12)
+   glow.addColorStop(0,'#ffec9b');glow.addColorStop(.6,'#ffad4188');glow.addColorStop(1,'#ffb34600')
+   c.scale(1,.65);r(-12,-12,24,24,glow)
+   c.restore()
+  }
+  if(rise>0){
+   c.save()
+   c.beginPath();c.rect(-9,-8,18,9);c.clip()
+   c.translate(0,1-5.6*rise)
+   c.scale(.36,.36);mysteryPouch()
+   c.restore()
+  }
+  r(-9,1,18,9,'#991b41');r(-8,1,14,8,red);r(-8,1,14,1,'#ff9590')
+  r(-9,5,18,2,amber);r(-2,1,4,9,amber);r(-2,1,1,8,cream)
+  outline(-9,-1,18,11)
+  c.save()
+  c.translate(0,-3-6.4*lid-.7*pop);c.rotate(.06*lid)
+  r(-10,0,20,5,'#871435');r(-10,0,20,3,red);r(-10,0,20,1,'#ff9792')
+  r(-2,0,4,4,amber);r(-2,0,1,4,cream)
+  for(const x of [-6,1]){
+   r(x,-3,5,3,amber);r(x,-4,4,1,cream);r(x+1,-3,2,2,'#b64b37')
+  }
+  r(-1,-2,2,2,cream)
+  outline(-10,0,20,5)
+  c.restore()
+  for(let i=0;i<3;i++){
+   const t=(phase-1.3-i*.19)/.95
+   if(t<=0||t>=1)continue
+   c.save();c.globalAlpha=.85*Math.sin(Math.PI*t)
+   r((i===1?1:-1)*(6+7*t),-1-(i===2?8:13)*t,1,1,i===1?cream:amber)
+   c.restore()
+  }
+  c.restore()
+ }
  function office(){
   // Square plan assumed from the sketch. The clear floor is 10 m × 10 m.
   const metres=Math.sqrt(100), unit=135/metres
@@ -400,11 +461,7 @@ function interior(room,time){
     c.restore()
    }
   }
-  function present(x,y,color){
-   r(x,y,10,8,color);r(x+4,y,2,8,amber);r(x,y+2,10,2,amber)
-   r(x+2,y-2,2,2,cream);r(x+6,y-2,2,2,cream)
-  }
-  present(164,31,teal)
+  mysteryGift(sx)
   function tv(x,y,w,h){
    c.save();c.translate(x,y)
    if(h>w){c.translate(0,h);c.rotate(-Math.PI/2);[w,h]=[h,w]}
@@ -422,8 +479,8 @@ function interior(room,time){
   tv(22,129,46,11);tv(221,76,12,27)
   c.save();c.translate(218,134);c.scale(.41/sx,.41);fir(0,0);c.restore()
   const group=[[30,38],[58,38],[86,38],[124,38],
-   [196,76],[34,73],[96,73],[134,72],[166,74],[182,134],
-   [78,134],[64,75],[116,132],[149,133]]
+   [196,76],[50,73],[96,73],[134,72],[166,74],[182,134],
+   [78,134],[70,75],[116,132],[149,133]]
   // Fill the far places first, keeping the aisle between desks clear.
   const arrivals=[featuredGuest,13,12,10,4,8,7,6,3,2,1,0,11,5]
   const guests=[]
@@ -435,7 +492,7 @@ function interior(room,time){
    if(y>100)path.push([25,51],[66,53],[66,114],[x,115])
    else if(y>50)path.push([24,51],[x,53])
    path.push([x,y])
-   let remaining=elapsed*46,action='gift',dir=x<112?1:-1
+   let remaining=elapsed*46,action=id%3===0?'wave':'talk',dir=x<112?1:-1
    for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],length=Math.hypot((u-a)*sx,v-b)
     if(remaining<length){
@@ -444,12 +501,12 @@ function interior(room,time){
     }
     remaining-=length
    }
-   guests.push({x,y,id,action,dir,giftTime:remaining/46})
+   guests.push({x,y,id,action,dir})
   })
-  guests.sort((a,b)=>a.y-b.y).forEach(({x,y,id,action,dir,giftTime})=>{
+  guests.sort((a,b)=>a.y-b.y).forEach(({x,y,id,action,dir})=>{
    r(x-6,y-1,13,3,'#38283566')
    c.save();c.translate(Math.round(x),Math.round(y));c.scale(.38/sx,.38)
-   person(0,0,id,dir,action,giftTime)
+   person(0,0,id,dir,action)
    c.restore()
   })
   c.restore()

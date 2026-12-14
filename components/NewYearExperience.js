@@ -1,8 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
 import Invitation from "./Invitation";
+
+import photo01 from "../public/team-01-pixel.png";
+import photo02 from "../public/team-02-pixel.png";
+import photo03 from "../public/team-03-pixel.png";
+import photo04 from "../public/team-04-pixel.png";
+import photo05 from "../public/team-05-pixel.png";
+import photo06 from "../public/team-06-pixel.png";
+import photo07 from "../public/team-07-pixel.png";
+import photo08 from "../public/team-08-pixel.png";
+import photo09 from "../public/team-09-pixel.png";
+import photo10 from "../public/team-10-pixel.png";
+import photo11 from "../public/team-11-pixel.png";
+import photo12 from "../public/team-12-pixel.png";
+import photo13 from "../public/team-13-pixel.png";
+import photo14 from "../public/team-14-pixel.png";
+
+// Static imports give each new portrait a content-specific URL.
+const photos = [photo01.src, photo02.src, photo03.src, photo04.src, photo05.src, photo06.src, photo07.src, photo08.src, photo09.src, photo10.src, photo11.src, photo12.src, photo13.src, photo14.src];
 
 const stops = [
   { number: "01", title: "Оффист цуглах", detail: "Z Business Center · 100 м²" },
@@ -15,7 +33,7 @@ const destinations = ["Z Business Center", "Kitchen Studio", "Highland Park Mong
 let interiorsLoader;
 
 async function loadPortrait(number) {
-  const src = `/team-${String(number).padStart(2, "0")}-pixel.png`;
+  const src = photos[number - 1];
   const { props } = getImageProps({ src, width: 64, height: 64, alt: "" });
   const image = new Image();
   image.src = props.src;
@@ -49,13 +67,23 @@ function loadInteriors() {
 
 export default function NewYearExperience() {
   const [assets, setAssets] = useState("loading");
+  const [portraits, setPortraits] = useState([]);
   const [opened, setOpened] = useState(false);
 
   useEffect(() => {
     let active = true;
+    const sources = [];
     loadInteriors()
-      .then(() => active && window.preparePortraits(loadPortrait))
-      .then(() => { if (active) setAssets("ready"); })
+      .then(() => active && window.preparePortraits(async (number) => {
+        const image = await loadPortrait(number);
+        sources[number - 1] = image.src;
+        return image;
+      }))
+      .then(() => {
+        if (!active) return;
+        setPortraits(sources);
+        setAssets("ready");
+      })
       .catch((error) => {
         console.error(error);
         if (active) setAssets("error");
@@ -65,7 +93,7 @@ export default function NewYearExperience() {
 
   return opened
     ? <Journey />
-    : <Invitation assets={assets} onOpen={() => setOpened(true)} />;
+    : <Invitation portraits={portraits} assets={assets} onOpen={() => setOpened(true)} />;
 }
 
 function Journey() {
@@ -74,9 +102,8 @@ function Journey() {
   const taskRef = useRef(null);
   const hintRef = useRef(null);
   const goRef = useRef(null);
-  const resetRef = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let animationFrame;
     const setup = () => {
       const canvas = canvasRef.current;
@@ -91,7 +118,6 @@ function Journey() {
 
       const buttons = stopRefs.current.filter(Boolean);
       buttons.forEach((button) => { button.disabled = false; });
-      resetRef.current.disabled = false;
       let entered = performance.now();
       let room = 0;
       let target = 0;
@@ -109,25 +135,16 @@ function Journey() {
         hintRef.current.textContent = busy
           ? "Хоёр XL-VAN замдаа явж байна."
           : "Хөтөлбөрөөс очих газраа сонгоорой.";
-        goRef.current.disabled = busy;
-        goRef.current.textContent = busy
-          ? "Замдаа…"
-          : room === 2
-            ? "Эхнээс нь"
-            : "Дараагийн газар руу";
+        const lastStop = !busy && room === stops.length - 1;
+        goRef.current.hidden = lastStop;
+        goRef.current.disabled = busy || lastStop;
+        goRef.current.textContent = busy ? "Замдаа…" : "Дараагийн газар руу";
       };
 
       const selectStop = (index) => {
         if (target === index) return;
         target = index;
         started = performance.now();
-        updateUi();
-      };
-
-      const reset = () => {
-        room = 0;
-        target = 0;
-        entered = performance.now();
         updateUi();
       };
 
@@ -190,40 +207,64 @@ function Journey() {
         context.fillText(`${destinations[target]} руу явж байна`, 480, 157);
       };
 
+      const pointer = { x: -1, y: -1, giftHover: 0, elapsed: 0 };
+      const trackPointer = (event) => {
+        if (event.pointerType === "touch") return;
+        pointer.x = event.offsetX * canvas.width / canvas.clientWidth;
+        pointer.y = event.offsetY * canvas.height / canvas.clientHeight;
+      };
+      const clearPointer = () => { pointer.x = pointer.y = -1; };
+      let previousFrame = entered;
       const frame = (now) => {
+        pointer.elapsed = Math.max(0, now - previousFrame);
+        previousFrame = now;
+        if (room !== 0 || target !== 0) pointer.giftHover = 0;
         const progress = Math.max(0, (now - started) / 2000);
         if (room !== target && progress >= 1) {
           room = target;
           entered = now;
           updateUi();
         }
-        if (room === target) window.interior(room, Math.max(0, now - entered) / 1000);
+        if (room === target) window.interior(room, Math.max(0, now - entered) / 1000, pointer);
         else drawLoading(progress);
         animationFrame = requestAnimationFrame(frame);
       };
 
       const onKeydown = (event) => {
-        if (event.code === "Space" && event.target.tagName !== "BUTTON") {
+        if (event.code === "Space" && !goRef.current.disabled && event.target.tagName !== "BUTTON") {
           event.preventDefault();
           if (!event.repeat) goRef.current.click();
         }
       };
 
-      const onGo = () => (room === 2 ? reset() : selectStop(room + 1));
+      const onGo = () => selectStop(room + 1);
       const handlers = buttons.map((button, index) => () => selectStop(index));
       buttons.forEach((button, index) => button.addEventListener("click", handlers[index]));
-      resetRef.current.addEventListener("click", reset);
       goRef.current.addEventListener("click", onGo);
       document.addEventListener("keydown", onKeydown);
+      canvas.addEventListener("pointermove", trackPointer);
+      canvas.addEventListener("pointerleave", clearPointer);
       updateUi();
       frame(entered);
+      // Continue from the tilted office picture at the end of the invitation.
+      const bounds = canvas.getBoundingClientRect();
+      const pictureWidth = Math.max(innerWidth * 3.22, innerHeight * 5.3) * .4;
+      const dx = innerWidth / 2 - bounds.left - bounds.width / 2;
+      const dy = innerHeight * .49 - bounds.top - bounds.height / 2;
+      const transition = matchMedia("(prefers-reduced-motion: reduce)").matches ? null :
+        canvas.animate([
+          { transform: `translate(${dx}px, ${dy}px) rotate(-12deg) scale(${pictureWidth / bounds.width})`, borderRadius: "0" },
+          { transform: "none", borderRadius: "16px" },
+        ], { duration: 450, easing: "cubic-bezier(.3,0,.19,1)" });
 
       return () => {
+        transition?.cancel();
         cancelAnimationFrame(animationFrame);
         buttons.forEach((button, index) => button.removeEventListener("click", handlers[index]));
-        resetRef.current?.removeEventListener("click", reset);
         goRef.current?.removeEventListener("click", onGo);
         document.removeEventListener("keydown", onKeydown);
+        canvas.removeEventListener("pointermove", trackPointer);
+        canvas.removeEventListener("pointerleave", clearPointer);
       };
     };
 
@@ -232,13 +273,6 @@ function Journey() {
 
   return (
     <main>
-      <header>
-        <div>
-          <small>❄ 2027 • ШИНЭ ЖИЛ</small>
-          <h1>Цаст хотын үдэш</h1>
-        </div>
-        <button ref={resetRef} type="button" disabled>↻ Эхнээс нь</button>
-      </header>
       <div className="layout">
         <section>
           <canvas

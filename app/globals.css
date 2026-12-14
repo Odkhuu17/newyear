@@ -11,15 +11,12 @@ body {
 }
 
 main { width: min(1310px, 96vw); padding: 20px 0; }
-header, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-h1 { margin: 6px 0 16px; font-size: clamp(22px, 4vw, 36px); letter-spacing: -1px; }
-small { color: #78f4df; font: bold 12px monospace; letter-spacing: 2px; }
+footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 canvas { display: block; width: 100%; touch-action: manipulation; border: 2px solid #405172; border-radius: 16px; background: #152139; }
 footer { margin-top: 10px; padding: 18px; border-radius: 16px; background: #17253e; }
 button { padding: 16px 22px; cursor: pointer; touch-action: manipulation; color: #172036; border: 0; border-radius: 12px; background: #ffd253; box-shadow: 0 4px #bc782c; font: bold 16px Arial, sans-serif; }
 button:active { transform: translateY(3px); }
 button:disabled { cursor: wait; opacity: 0.8; }
-header button { padding: 11px; color: #ccd9ef; background: #243651; box-shadow: none; font-size: 14px; }
 footer b { font-size: 19px; }
 footer div div { margin-top: 6px; color: #b9c9e2; font-size: 14px; }
 
@@ -51,6 +48,5 @@ footer button { white-space: nowrap; }
 
 @media (max-width: 650px) {
   footer { display: grid; }
-  header button { white-space: nowrap; }
   footer b { font-size: 16px; }
 }
