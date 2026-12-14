@@ -64,7 +64,7 @@ export default function Schedule({officeName, stopRefs, convoyRef}) {
           {[Office, Kitchen, Toast].map((Art, index) => (
             <li key={activities[index]}>
               <button ref={element => { stopRefs.current[index] = element; }}
-                className="stop" type="button" disabled>
+                className="stop" type="button">
                 <i aria-hidden="true">0{index+1}</i>
                 <svg className="stop-art" viewBox="0 0 32 32" shapeRendering="crispEdges" aria-hidden="true">
                   <Art />

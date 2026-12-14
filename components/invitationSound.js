@@ -1,3 +1,5 @@
+import { sceneSound } from "./sceneSound";
+
 // A short music-box phrase and two filtered paper rustles, generated locally.
 export function invitationSound() {
   if (!window.AudioContext) return null;
@@ -6,7 +8,9 @@ export function invitationSound() {
   master.gain.value = .32;
   master.connect(audio.destination);
   audio.resume().catch(() => {});
+  const scene = sceneSound(audio, master);
   return {
+    scene,
     mute(value) {
       master.gain.setTargetAtTime(value ? 0 : .32, audio.currentTime, .015);
     },
@@ -43,6 +47,6 @@ export function invitationSound() {
         voice(noise, at, .23, .33);
       }
     },
-    close() { audio.close().catch(() => {}); },
+    close() { scene(null); audio.close().catch(() => {}); },
   };
 }

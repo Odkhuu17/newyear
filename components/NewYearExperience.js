@@ -3,6 +3,7 @@
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
 import Schedule, { activities } from "./Schedule";
+import Keepsake, { makePrint } from "./Keepsake";
 import Invitation from "./Invitation";
 
 import photo01 from "../public/team-01-pixel.png";
@@ -63,6 +64,10 @@ function loadInteriors() {
 export default function NewYearExperience() {
   const [assets, setAssets] = useState("loading");
   const [portraits, setPortraits] = useState([]);
+  const sound = useRef(null);
+  const [muted, setMuted] = useState(false);
+  useEffect(() => () => sound.current?.close(), []);
+  const audioProps = { sound, muted, setMuted };
   const [opened, setOpened] = useState(false);
 
   useEffect(() => {
@@ -87,18 +92,21 @@ export default function NewYearExperience() {
   }, []);
 
   return opened
-    ? <Journey />
-    : <Invitation portraits={portraits} assets={assets} onOpen={() => setOpened(true)} />;
+    ? <Journey {...audioProps} />
+    : <Invitation {...audioProps} portraits={portraits} assets={assets} onOpen={() => setOpened(true)} />;
 }
 
-function Journey() {
+function Journey({sound, muted, setMuted}) {
+  const [expanded, setExpanded] = useState(true);
+  const [active, setActive] = useState(0);
+  const [travelling, setTravelling] = useState(false);
+  const [gift, setGift] = useState(false);
+  const [photo, setPhoto] = useState(null);
+  const [showPhoto, setShowPhoto] = useState(false);
+  const giftRef = useRef(null);
   const canvasRef = useRef(null);
   const stopRefs = useRef([]);
   const convoyRef = useRef(null);
-  const taskRef = useRef(null);
-  const activityRef = useRef(null);
-  const goRef = useRef(null);
-
   useLayoutEffect(() => {
     let animationFrame;
     const setup = () => {
@@ -113,7 +121,8 @@ function Journey() {
       };
 
       const buttons = stopRefs.current.filter(Boolean);
-      buttons.forEach((button) => { button.disabled = false; });
+      const audio = sound.current;
+      let captured = false;
       let entered = performance.now();
       let room = 0;
       let target = 0;
@@ -134,17 +143,16 @@ function Journey() {
           if (index === target) row.setAttribute("aria-current", "step");
           else row.removeAttribute("aria-current");
         });
-        taskRef.current.hidden = target !== 0;
-        activityRef.current.textContent = activities[target];
-        activityRef.current.hidden = busy;
-        const lastStop = !busy && room === buttons.length - 1;
-        goRef.current.hidden = lastStop;
-        goRef.current.disabled = busy || lastStop;
-        goRef.current.textContent = busy ? "Замдаа…" : "Дараагийн газар руу";
+        setActive(target);
+        setTravelling(busy);
+        audio?.scene(busy ? "road" : room);
       };
 
       const selectStop = (index) => {
-        if (target === index) return;
+        if (target === index || room !== target) return;
+        captured = false;
+        setPhoto(null);
+        setShowPhoto(false);
         target = index;
         started = performance.now();
         updateUi();
@@ -165,6 +173,13 @@ function Journey() {
             1,
             "#b5d3ff77",
           );
+        }
+        for (let i=0;i<13;i++) {
+          const x = (i*23 + 299 - Math.floor(progress*75))%299-24;
+          const height = 12+(i*17)%35;
+          window.box(x,86-height,21,height,"#233b5b");
+          for (let y=4;y<height;y+=6) window.box(x+4,86-height+y,3,2,(i+y)%3 ? "#48688c" : gold);
+          window.box(x,85-height,21,2,"#bfd8ee");
         }
         window.box(0, 86, 240, 2, ice);
         window.box(0, 88, 240, 13, "#304563");
@@ -203,35 +218,56 @@ function Journey() {
         window.box(50, 116, 140, 2, "#384a68");
         window.box(50, 116, Math.round(140 * progress), 2, gold);
         context.restore();
-        if (target === 0) {
-          context.fillStyle = ice;
-          context.textAlign = "center";
-          context.font = "bold 34px Arial";
-          context.fillText(`${officeName} руу явж байна`, 480, 157);
-        }
       };
 
       const pointer = { x: -1, y: -1, giftHover: 0, elapsed: 0 };
-      const trackPointer = (event) => {
-        if (event.pointerType === "touch") return;
-        pointer.x = event.offsetX * canvas.width / canvas.clientWidth;
-        pointer.y = event.offsetY * canvas.height / canvas.clientHeight;
-      };
-      const clearPointer = () => { pointer.x = pointer.y = -1; };
+      // The gift button tracks the parcel in the same coordinate system as the canvas.
+      function drawRoom(index, seconds, zoom=1) {
+        context.save();
+        if (zoom !== 1) {
+          window.box(0,0,960,580,"#101b34");
+          context.translate(480,290);
+          context.scale(zoom,zoom);
+          context.translate(-480,-290);
+        }
+        window.interior(index,seconds,pointer);
+        context.restore();
+      }
       let previousFrame = entered;
       const frame = (now) => {
         pointer.elapsed = Math.max(0, now - previousFrame);
         previousFrame = now;
-        if (room !== 0 || target !== 0) pointer.giftHover = 0;
+        const giftButton = giftRef.current;
+        const over = giftButton?.matches(":hover, :focus-visible");
+        pointer.giftHover += (Number(!!over)-pointer.giftHover)*(1-Math.exp(-pointer.elapsed/85));
         const progress = Math.max(0, (now - started) / 2000);
         if (room !== target && progress >= 1) {
           room = target;
           entered = now;
           updateUi();
         }
-        if (room === target) window.interior(room, Math.max(0, now - entered) / 1000, pointer);
-        else {
-          drawLoading(progress);
+        const seconds = Math.max(0, now-entered)/1000;
+        if (room === target) {
+          drawRoom(room, seconds);
+          if (room === 2 && seconds >= 7.4 && !captured) {
+            captured = true;
+            window.interior(2,7.4,pointer,true);
+            setPhoto(makePrint(canvas));
+            setShowPhoto(true);
+          }
+        } else {
+          const edge = reducedMotion.matches ? 0 : .18;
+          if (progress < edge || progress > 1-edge) {
+            const leaving = progress < edge;
+            const amount = (leaving ? progress : 1-progress) / edge;
+            const fade = amount*amount*(3-2*amount);
+            drawRoom(leaving ? room : target, leaving ? seconds : 0, 1-.18*fade);
+            context.globalAlpha = fade;
+            window.box(0,0,960,580,"#101b34");
+            context.globalAlpha = 1;
+          } else {
+            drawLoading((progress-edge)/(1-2*edge));
+          }
           if (!convoy.hidden) {
             const position = room + (target - room) * progress;
             convoy.style.top = ((position + 0.5) / buttons.length * 100) + "%";
@@ -242,19 +278,16 @@ function Journey() {
       };
 
       const onKeydown = (event) => {
-        if (event.code === "Space" && !goRef.current.disabled && event.target.tagName !== "BUTTON") {
+        if (event.target.closest("button, a, dialog") || document.querySelector("dialog[open]")) return;
+        if (event.code === "Space" && room+1 < buttons.length) {
           event.preventDefault();
-          if (!event.repeat) goRef.current.click();
+          if (!event.repeat) selectStop(room+1);
         }
       };
 
-      const onGo = () => selectStop(room + 1);
       const handlers = buttons.map((button, index) => () => selectStop(index));
       buttons.forEach((button, index) => button.addEventListener("click", handlers[index]));
-      goRef.current.addEventListener("click", onGo);
       document.addEventListener("keydown", onKeydown);
-      canvas.addEventListener("pointermove", trackPointer);
-      canvas.addEventListener("pointerleave", clearPointer);
       updateUi();
       frame(entered);
       // Continue from the tilted office picture at the end of the invitation.
@@ -270,12 +303,10 @@ function Journey() {
 
       return () => {
         transition?.cancel();
+        audio?.scene(null);
         cancelAnimationFrame(animationFrame);
         buttons.forEach((button, index) => button.removeEventListener("click", handlers[index]));
-        goRef.current?.removeEventListener("click", onGo);
         document.removeEventListener("keydown", onKeydown);
-        canvas.removeEventListener("pointermove", trackPointer);
-        canvas.removeEventListener("pointerleave", clearPointer);
       };
     };
 
@@ -283,25 +314,42 @@ function Journey() {
   }, []);
 
   return (
-    <main>
-      <div className="layout">
-        <section>
-          <canvas
-            ref={canvasRef}
-            width="960"
-            height="580"
-            aria-label="Шинэ жилийн хөтөлбөр ба хоёр XL-VAN"
-          />
-          <footer>
-            <div aria-live="polite">
-              <b ref={taskRef}>{officeName}</b>
-              <div ref={activityRef}>{activities[0]}</div>
-            </div>
-            <button ref={goRef} type="button" disabled>Дараагийн газар руу</button>
-          </footer>
-        </section>
+    <main className="journey" data-room={active} data-expanded={expanded}>
+      <header className="controls">
+        <button aria-label="Орчны дуу" aria-pressed={!muted} onClick={() => {
+          sound.current?.mute(!muted);
+          setMuted(!muted);
+        }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3Z" />
+            <path d={muted ? "M16 9l6 6m0-6-6 6" : "M16 9q3 3 0 6M19 5q7 7 0 14"} />
+          </svg>
+        </button>
+        <strong aria-live="polite">{activities[active]}</strong>
+        {photo && <button onClick={() => setShowPhoto(true)}>Зураг</button>}
+        <button aria-controls="program" aria-expanded={expanded} aria-label="Хөтөлбөр"
+          onClick={() => setExpanded(!expanded)}>
+          <span>Хөтөлбөр</span> {expanded ? "−" : "+"}
+        </button>
+      </header>
+      <div className="stage">
+        <div className="scene-frame">
+          <canvas ref={canvasRef} width="960" height="580"
+            aria-label={travelling ? "Замд яваа хоёр XL-VAN" : activities[active]} />
+          {active === 0 && !travelling && <button className="gift-target" ref={giftRef}
+            aria-label="Нууц бэлгийг нээх" onClick={() => {
+              sound.current?.play();
+              setGift(true);
+            }} />}
+        </div>
+      </div>
+      <div id="program" hidden={!expanded}>
         <Schedule officeName={officeName} stopRefs={stopRefs} convoyRef={convoyRef} />
       </div>
+      {(gift || showPhoto) && <Keepsake photo={photo} dismiss={() => {
+        setGift(false);
+        setShowPhoto(false);
+      }} />}
     </main>
   );
 }

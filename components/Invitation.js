@@ -219,17 +219,14 @@ function Envelope({ preview }) {
   );
 }
 
-export default function Invitation({ assets, onOpen, portraits }) {
+export default function Invitation({ assets, onOpen, portraits, sound, muted, setMuted }) {
   const background = useRef(null);
-  const sound = useRef(null);
-  const [muted, setMuted] = useState(false);
   const [preview, setPreview] = useState(null);
   const [opening, setOpening] = useState(false);
   const failed = assets === "error";
   const waiting = opening && assets === "loading";
   const revealing = opening && assets === "ready";
 
-  useEffect(() => () => sound.current?.close(), []);
   useEffect(() => {
     if (!revealing) return;
     const canvas = document.createElement("canvas");
