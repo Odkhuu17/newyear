@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
+import Schedule from "./Schedule";
 import Invitation from "./Invitation";
 
 import photo01 from "../public/team-01-pixel.png";
@@ -22,13 +23,7 @@ import photo14 from "../public/team-14-pixel.png";
 // Static imports give each new portrait a content-specific URL.
 const photos = [photo01.src, photo02.src, photo03.src, photo04.src, photo05.src, photo06.src, photo07.src, photo08.src, photo09.src, photo10.src, photo11.src, photo12.src, photo13.src, photo14.src];
 
-const stops = [
-  { number: "01", title: "Оффист цуглах", detail: "Z Business Center · 100 м²" },
-  { number: "02", title: "Kitchen Studio", detail: "Хоол хийх, зооглох, дарс амсах" },
-  { number: "03", title: "Highland Park Mongolia", detail: "Баярын оройн зоог" },
-];
-
-const destinations = ["Z Business Center", "Kitchen Studio", "Highland Park Mongolia"];
+const officeName = "Z Business Center";
 
 let interiorsLoader;
 
@@ -99,6 +94,7 @@ export default function NewYearExperience() {
 function Journey() {
   const canvasRef = useRef(null);
   const stopRefs = useRef([]);
+  const convoyRef = useRef(null);
   const taskRef = useRef(null);
   const hintRef = useRef(null);
   const goRef = useRef(null);
@@ -123,19 +119,24 @@ function Journey() {
       let target = 0;
       let started = 0;
 
+      const convoy = convoyRef.current;
+      const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+      const visited = new Set();
       const updateUi = () => {
         const busy = room !== target;
+        if (!busy) visited.add(room);
+        convoy.hidden = !busy || reducedMotion.matches;
+        convoy.classList.toggle("reverse", target < room);
         buttons.forEach((button, index) => {
           const row = button.parentElement;
-          row.classList.toggle("done", index < target);
+          row.classList.toggle("done", visited.has(index) && index !== target);
+          row.classList.toggle("travelling", busy && index === target);
           if (index === target) row.setAttribute("aria-current", "step");
           else row.removeAttribute("aria-current");
         });
-        taskRef.current.textContent = destinations[target];
-        hintRef.current.textContent = busy
-          ? "Хоёр XL-VAN замдаа явж байна."
-          : "Хөтөлбөрөөс очих газраа сонгоорой.";
-        const lastStop = !busy && room === stops.length - 1;
+        taskRef.current.hidden = target !== 0;
+        hintRef.current.hidden = busy;
+        const lastStop = !busy && room === buttons.length - 1;
         goRef.current.hidden = lastStop;
         goRef.current.disabled = busy || lastStop;
         goRef.current.textContent = busy ? "Замдаа…" : "Дараагийн газар руу";
@@ -201,10 +202,12 @@ function Journey() {
         window.box(50, 116, 140, 2, "#384a68");
         window.box(50, 116, Math.round(140 * progress), 2, gold);
         context.restore();
-        context.fillStyle = ice;
-        context.textAlign = "center";
-        context.font = "bold 34px Arial";
-        context.fillText(`${destinations[target]} руу явж байна`, 480, 157);
+        if (target === 0) {
+          context.fillStyle = ice;
+          context.textAlign = "center";
+          context.font = "bold 34px Arial";
+          context.fillText(`${officeName} руу явж байна`, 480, 157);
+        }
       };
 
       const pointer = { x: -1, y: -1, giftHover: 0, elapsed: 0 };
@@ -226,7 +229,14 @@ function Journey() {
           updateUi();
         }
         if (room === target) window.interior(room, Math.max(0, now - entered) / 1000, pointer);
-        else drawLoading(progress);
+        else {
+          drawLoading(progress);
+          if (!convoy.hidden) {
+            const position = room + (target - room) * progress;
+            convoy.style.top = ((position + 0.5) / buttons.length * 100) + "%";
+            convoy.style.opacity = Math.min(1, progress * 8, (1 - progress) * 8);
+          }
+        }
         animationFrame = requestAnimationFrame(frame);
       };
 
@@ -283,35 +293,13 @@ function Journey() {
           />
           <footer>
             <div aria-live="polite">
-              <b ref={taskRef} />
-              <div ref={hintRef}>Дүрүүдийг ачаалж байна…</div>
+              <b ref={taskRef}>{officeName}</b>
+              <div ref={hintRef}>Хөтөлбөрөөс очих газраа сонгоорой.</div>
             </div>
             <button ref={goRef} type="button" disabled>Дараагийн газар руу</button>
           </footer>
         </section>
-        <aside>
-          <h2>Хөтөлбөр</h2>
-          <ol>
-            {stops.map((stop, index) => (
-              <li key={stop.number}>
-                <button
-                  ref={(element) => {
-                    stopRefs.current[index] = element;
-                  }}
-                  className="stop"
-                  type="button"
-                  disabled
-                >
-                  <i>{stop.number}</i>
-                  <strong>
-                    <b>{stop.title}</b>
-                    <span>{stop.detail}</span>
-                  </strong>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </aside>
+        <Schedule officeName={officeName} stopRefs={stopRefs} convoyRef={convoyRef} />
       </div>
     </main>
   );

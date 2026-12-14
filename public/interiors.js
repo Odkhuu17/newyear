@@ -11,6 +11,9 @@ async function preparePortraits(loadPortrait){
  }))
 }
 const featuredGuest=9
+// Evening wear follows each portrait even when the seating order changes.
+const gowns={3:'#bc2457',8:'#196e68',12:'#7952aa'}
+const jackets=['#152340','#2e2941','#203e51','#422539','#173a3a','#252c43']
 function interior(room,time,pointer){
  const ink='#181b35',ice='#d8f1ff',cream='#fff3ce',red='#ed5963',amber='#ffc65c',teal='#41cfb9'
  const kitchen=room===1,party=room===2
@@ -175,9 +178,6 @@ function interior(room,time,pointer){
   r(91,10,66,12,'#705856');r(92,10,61,10,'#c2afa8')
   r(98,10,34,10,'#e1d3c8');r(94,21,59,3,dark);r(101,22,45,1,light)
   c.restore()
-  c.save();c.textAlign='center';c.fillStyle=light;c.font='italic bold 10px Georgia, serif'
-  c.shadowColor='#ffcd70';c.shadowBlur=11
-  c.fillText('Kitchen',153,39);c.fillText('Studio',153,49);c.restore()
  }
  function head(id,tilt,cooking){
   const {portrait,height}=staff[id]
@@ -193,9 +193,42 @@ function interior(room,time,pointer){
   }
   c.restore()
  }
+ function eveningWear(id,gown,coat,skin){
+  r(-9,-34,19,20,coat)
+  r(-3,-38,7,6,skin)
+  if(gown){
+   // Flared skirt, satin folds, belt and pendant.
+   for(let i=0;i<6;i++)r(-7-i,-22+3*i,15+2*i,3,gown)
+   for(const side of [-1,1]){
+    line(side*4,-19,side*8,-7,'#240e354d',2)
+    line(side*5,-34,side*2,-31,skin,3)
+    r(side*4,-32,2,2,cream)
+   }
+   r(-7,-22,16,2,amber);r(-1,-22,4,2,cream)
+   r(-1,-30,3,3,amber);r(0,-30,1,2,cream)
+   r(-12,-5,25,1,'#efbf84')
+   return
+  }
+  // White shirt framed by stepped lapels.
+  for(let i=0;i<5;i++){
+   const w=5-i
+   r(-w-2,-33+i*2,2*w+5,2,'#ffffff38')
+   r(-w,-33+i*2,2*w+1,2,'#fff7e8')
+  }
+  const tie=id%3===0?amber:id%3===1?'#a82340':ink
+  if(id%2){
+   r(-5,-33,4,4,tie);r(2,-33,4,4,tie);r(-1,-32,3,2,ink)
+  }else{
+   r(-2,-33,5,3,tie);r(-1,-30,3,7,tie)
+  }
+  r(-6,-26,4,2,cream)
+  r(0,-21,2,2,amber);r(0,-17,2,2,amber)
+ }
  function person(x,y,id,dir,action){
   const featured=id===featuredGuest
-  const coat=['#d65561','#24ab9e','#7363ba','#d57a36','#407ab5','#ba5986','#418381','#9e5258','#b98027','#252433','#297d9b','#cb6952','#8b559d','#38a077'][id]
+  const gown=party && gowns[staff[id].photo]
+  const coat=party ? (gown || jackets[id%jackets.length]) :
+   ['#d65561','#24ab9e','#7363ba','#d57a36','#407ab5','#ba5986','#418381','#9e5258','#b98027','#252433','#297d9b','#cb6952','#8b559d','#38a077'][id]
   const skin=featured?'#ef9e84':'#f6ab79'
   const moving=action==='walk'||action==='carry'
   const stride=moving?Math.sin(time*9+id):0
@@ -207,11 +240,14 @@ function interior(room,time,pointer){
    const step=Math.round(5*stride*side)
    const lift=moving?Math.round(4*Math.max(0,side*Math.cos(time*9+id))):0
    line(dx,-17,dx+step,-6-lift,ink,6)
-   r(dx+step,-3-lift,8,3,featured?cream:'#11192a')
+   r(dx+step,-3-lift,8,3,featured&&!party?cream:'#11192a')
   }
   c.translate(0,bob)
-  r(-9,-34,19,19,coat);r(-6,-35,12,3,featured?ink:cream)
-  r(-3,-38,7,6,skin)
+  if(party)eveningWear(id,gown,coat,skin)
+  else{
+   r(-9,-34,19,19,coat);r(-6,-35,12,3,featured?ink:cream)
+   r(-3,-38,7,6,skin)
+  }
   const cooking=kitchen && !['meal','walk','carry'].includes(action)
   const clink=action==='toast'?Math.min(1,(1-Math.cos(time*2.5))*.6):0
   let tilt=.04*Math.sin(time*3+id)
@@ -222,10 +258,10 @@ function interior(room,time,pointer){
   if(cooking){
    r(-8,-30,16,16,ice);r(-5,-25,10,6,'#9db6c5')
   }
-  if(party){const bow=featured?red:ink;r(-4,-33,4,3,bow);r(2,-33,4,3,bow);r(0,-32,2,2,amber)}
   if(action!=='carry'){
    const swing=action==='walk'?Math.round(6*stride):0
    line(-11,-31,-11+swing,-21,coat,5);r(-11+swing,-19,5,5,skin)
+   if(party)r(-11,-21,5,2,gown?amber:cream)
   }
   if(action==='carry'){
    for(const side of [-1,1]){
