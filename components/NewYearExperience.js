@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { getImageProps } from "next/image";
+import Invitation from "./Invitation";
 
 const stops = [
   { number: "01", title: "Оффист цуглах", detail: "Z Business Center · 100 м²" },
@@ -11,6 +13,21 @@ const stops = [
 const destinations = ["Z Business Center", "Kitchen Studio", "Highland Park Mongolia"];
 
 let interiorsLoader;
+
+async function loadPortrait(number) {
+  const src = `/team-${String(number).padStart(2, "0")}-pixel.png`;
+  const { props } = getImageProps({ src, width: 64, height: 64, alt: "" });
+  const image = new Image();
+  image.src = props.src;
+  try {
+    await image.decode();
+  } catch {
+    // Keep the local PNG usable if the image optimizer is unavailable.
+    image.src = src;
+    await image.decode();
+  }
+  return image;
+}
 
 function loadInteriors() {
   if (typeof window === "undefined") return Promise.resolve();
@@ -31,6 +48,27 @@ function loadInteriors() {
 }
 
 export default function NewYearExperience() {
+  const [assets, setAssets] = useState("loading");
+  const [opened, setOpened] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadInteriors()
+      .then(() => active && window.preparePortraits(loadPortrait))
+      .then(() => { if (active) setAssets("ready"); })
+      .catch((error) => {
+        console.error(error);
+        if (active) setAssets("error");
+      });
+    return () => { active = false; };
+  }, []);
+
+  return opened
+    ? <Journey />
+    : <Invitation assets={assets} onOpen={() => setOpened(true)} />;
+}
+
+function Journey() {
   const canvasRef = useRef(null);
   const stopRefs = useRef([]);
   const taskRef = useRef(null);
@@ -40,10 +78,7 @@ export default function NewYearExperience() {
 
   useEffect(() => {
     let animationFrame;
-    let mounted = true;
-    let cleanup = () => {};
-
-    const setup = async () => {
+    const setup = () => {
       const canvas = canvasRef.current;
       const context = canvas?.getContext("2d");
       if (!canvas || !context) return;
@@ -54,16 +89,9 @@ export default function NewYearExperience() {
         context.fillRect(x, y, width, height);
       };
 
-      try {
-        await loadInteriors();
-      } catch (error) {
-        console.error(error);
-        return;
-      }
-
-      if (!mounted || typeof window.interior !== "function") return;
-
       const buttons = stopRefs.current.filter(Boolean);
+      buttons.forEach((button) => { button.disabled = false; });
+      resetRef.current.disabled = false;
       let entered = performance.now();
       let room = 0;
       let target = 0;
@@ -188,9 +216,9 @@ export default function NewYearExperience() {
       goRef.current.addEventListener("click", onGo);
       document.addEventListener("keydown", onKeydown);
       updateUi();
-      animationFrame = requestAnimationFrame(frame);
+      frame(entered);
 
-      cleanup = () => {
+      return () => {
         cancelAnimationFrame(animationFrame);
         buttons.forEach((button, index) => button.removeEventListener("click", handlers[index]));
         resetRef.current?.removeEventListener("click", reset);
@@ -199,11 +227,7 @@ export default function NewYearExperience() {
       };
     };
 
-    setup();
-    return () => {
-      mounted = false;
-      cleanup();
-    };
+    return setup();
   }, []);
 
   return (
@@ -213,7 +237,7 @@ export default function NewYearExperience() {
           <small>❄ 2027 • ШИНЭ ЖИЛ</small>
           <h1>Цаст хотын үдэш</h1>
         </div>
-        <button ref={resetRef} type="button">↻ Эхнээс нь</button>
+        <button ref={resetRef} type="button" disabled>↻ Эхнээс нь</button>
       </header>
       <div className="layout">
         <section>
@@ -226,9 +250,9 @@ export default function NewYearExperience() {
           <footer>
             <div aria-live="polite">
               <b ref={taskRef} />
-              <div ref={hintRef} />
+              <div ref={hintRef}>Дүрүүдийг ачаалж байна…</div>
             </div>
-            <button ref={goRef} type="button" />
+            <button ref={goRef} type="button" disabled>Дараагийн газар руу</button>
           </footer>
         </section>
         <aside>
@@ -242,6 +266,7 @@ export default function NewYearExperience() {
                   }}
                   className="stop"
                   type="button"
+                  disabled
                 >
                   <i>{stop.number}</i>
                   <strong>

@@ -1,7 +1,16 @@
 // Interior scenes share a 240 × 145 pixel stage.
-const staff=Array.from({length:14},(_,id)=>({
- id,gender:[0,6,12].includes(id)?'woman':'man'
+// Guest IDs stay fixed when guests move between rooms and change seats.
+const staff=[3,1,2,4,5,6,13,7,9,14,10,11,8,12].map(photo=>({
+ photo,portrait:null,
+ // Longer hair extends below the chin.
+ height:photo===3?35:photo===12?33:30
 }))
+async function preparePortraits(loadPortrait){
+ await Promise.all(staff.map(async guest=>{
+  if(!guest.portrait)guest.portrait=await loadPortrait(guest.photo)
+ }))
+}
+const featuredGuest=9
 function interior(room,time){
  const ink='#181b35',ice='#d8f1ff',cream='#fff3ce',red='#ed5963',amber='#ffc65c',teal='#41cfb9'
  const kitchen=room===1,party=room===2
@@ -171,33 +180,57 @@ function interior(room,time){
   c.shadowColor='#ffcd70';c.shadowBlur=11
   c.fillText('Kitchen',153,39);c.fillText('Studio',153,49);c.restore()
  }
+ function head(id,tilt,cooking){
+  const {portrait,height}=staff[id]
+  c.save()
+  c.translate(1,-35)
+  // Compensate for the kitchen's narrower stage before pivoting at the neck.
+  if(kitchen)c.scale(1.34,1)
+  c.rotate(tilt)
+  c.imageSmoothingQuality='high'
+  c.drawImage(portrait,-height/2,-29,height,height)
+  if(cooking){
+   r(-9,-31,19,8,ice);r(-12,-35,25,7,cream);r(-6,-38,13,6,cream)
+  }
+  c.restore()
+ }
  function person(x,y,id,dir,action,giftTime=0){
-  const coat=['#d65561','#24ab9e','#7363ba','#d57a36','#407ab5','#ba5986','#418381','#9e5258','#b98027','#6271b2','#297d9b','#cb6952','#8b559d','#38a077'][id]
-  const skin=['#ffc593','#e8a077','#f6b98a','#ffcfaa','#da936e'][id%5]
-  const hair=['#422637','#231e30','#58352d','#232338','#533331'][id%5]
+  const featured=id===featuredGuest
+  const coat=['#d65561','#24ab9e','#7363ba','#d57a36','#407ab5','#ba5986','#418381','#9e5258','#b98027','#252433','#297d9b','#cb6952','#8b559d','#38a077'][id]
+  const skin=featured?'#ef9e84':'#f6ab79'
+  const moving=action==='walk'||action==='carry'
+  const stride=moving?Math.sin(time*9+id):0
   const bob=Math.round(Math.sin(time*3+id))
   c.save();c.translate(Math.round(x),y);c.scale(dir,1)
   r(-11,-2,24,3,'#231c3666')
-  for(let dx of [-7,2]){
-   const step=(action==='walk'||action==='carry')?Math.round(2*Math.sin(time*9)*Math.sign(dx)):0
-   r(dx,-17,6,16+step,ink);r(dx,-3+step,8,3,'#11192a')
+  for(const dx of [-7,2]){
+   const side=Math.sign(dx)
+   const step=Math.round(5*stride*side)
+   const lift=moving?Math.round(4*Math.max(0,side*Math.cos(time*9+id))):0
+   line(dx,-17,dx+step,-6-lift,ink,6)
+   r(dx+step,-3-lift,8,3,featured?cream:'#11192a')
   }
   c.translate(0,bob)
-  r(-9,-34,19,19,coat);r(-6,-35,12,3,cream)
-  r(-3,-38,7,6,skin);r(-8,-53,18,16,hair);r(-6,-49,16,13,skin)
-  r(-9,-54,16,6,hair);r(-8,-50,5,10,hair);r(-3,-50,5,3,hair)
-  if(staff[id].gender==='woman'){
-   r(-12,-48,7,21,hair);r(-15,-48,6,12,hair);r(-11,-55,8,6,hair)
-   r(-13,-48,5,3,red);r(-6,-41,2,3,amber)
-  }else if(id%3===1)r(-5,-56,9,3,hair)
-  r(1,-45,2,2,ink);r(7,-45,2,2,ink);r(0,-42,3,2,'#ef886f')
-  r(4,-40,4,1,ink);r(5,-39,2,1,ink)
-  if(kitchen && !['meal','walk','carry'].includes(action)){
+  r(-9,-34,19,19,coat);r(-6,-35,12,3,featured?ink:cream)
+  r(-3,-38,7,6,skin)
+  const cooking=kitchen && !['meal','walk','carry'].includes(action)
+  const clink=action==='toast'?Math.min(1,(1-Math.cos(time*2.5))*.6):0
+  const giftPhase=giftTime%5
+  const lidLift=action==='gift'?Math.min(1,Math.max(0,giftPhase-1)*1.6,Math.max(0,4.5-giftPhase)*1.8):0
+  let tilt=.04*Math.sin(time*3+id)
+  if(moving)tilt=.055*stride
+  else if(cooking)tilt=.09+.04*Math.sin(time*5+id)
+  else if(action==='gift')tilt=.12-.16*lidLift
+  else if(action==='toast')tilt=.09*clink
+  head(id,tilt,cooking)
+  if(cooking){
    r(-8,-30,16,16,ice);r(-5,-25,10,6,'#9db6c5')
-   r(-9,-58,19,8,ice);r(-12,-62,25,7,cream);r(-6,-65,13,6,cream)
   }
-  if(party){r(-4,-33,4,3,ink);r(2,-33,4,3,ink);r(0,-32,2,2,amber)}
-  r(-11,-31,5,13,coat);r(-11,-19,5,5,skin)
+  if(party){const bow=featured?red:ink;r(-4,-33,4,3,bow);r(2,-33,4,3,bow);r(0,-32,2,2,amber)}
+  if(action!=='carry'&&action!=='gift'){
+   const swing=action==='walk'?Math.round(6*stride):0
+   line(-11,-31,-11+swing,-21,coat,5);r(-11+swing,-19,5,5,skin)
+  }
   if(action==='carry'){
    for(const side of [-1,1]){
     const palm=side<0?-2:17
@@ -227,9 +260,9 @@ function interior(room,time){
    c.restore();return
   }
   let u=16,v=-24
+  if(action==='walk'){u=10-6*stride;v=-19-3*Math.abs(stride)}
   if(action==='gift'){
-   const phase=giftTime%5
-   const lift=Math.min(1,Math.max(0,phase-1)*1.6,Math.max(0,4.5-phase)*1.8)
+   const lift=lidLift
    const paper=[teal,red,'#8f64d5'][id%3]
    const lid=-25-lift*8
    line(-9,-28,-6,-17,coat,5);line(8,-29,20,lid+1,coat,5)
@@ -249,13 +282,13 @@ function interior(room,time){
   }
   if(action==='wave') {u=17+4*Math.sin(time*6+id);v=-42}
   if(action==='toast'){
-   const clink=Math.min(1,(1-Math.cos(time*2.5))*.6)
    u=16+8*clink;v=-28-10*clink-bob
    r(u-3,v+1,7,1,ice);r(u,v-7,1,8,ice);r(u-3,v-13,7,7,ice);r(u-2,v-11,5,4,'#c43760')
    if(clink===1&&dir===1)spark(u+3,v-17)
   }
   if(action==='mix'){
-   u=15;v=-35;line(19+4*Math.sin(time*5),-46,16,-34,'#94522f',2)
+   u=17+5*Math.sin(time*5);v=-39+2*Math.cos(time*5)
+   line(u+2,v-6,u-1,-34,'#94522f',2)
    r(9,-37,16,6,ice);r(7,-39,20,3,teal)
   }
   if(action==='chop'){u=18;v=-26-4*Math.sin(time*9+id);r(u,v-3,10,4,ice);r(u,v-4,10,1,ink)}
@@ -392,7 +425,7 @@ function interior(room,time){
    [196,76],[34,73],[96,73],[134,72],[166,74],[182,134],
    [78,134],[64,75],[116,132],[149,133]]
   // Fill the far places first, keeping the aisle between desks clear.
-  const arrivals=[9,13,12,10,4,8,7,6,3,2,1,0,11,5]
+  const arrivals=[featuredGuest,13,12,10,4,8,7,6,3,2,1,0,11,5]
   const guests=[]
   arrivals.forEach((id,order)=>{
    const elapsed=time-first-order*interval
