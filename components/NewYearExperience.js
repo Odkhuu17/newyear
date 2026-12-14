@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
-import Schedule from "./Schedule";
+import Schedule, { activities } from "./Schedule";
 import Invitation from "./Invitation";
 
 import photo01 from "../public/team-01-pixel.png";
@@ -96,7 +96,7 @@ function Journey() {
   const stopRefs = useRef([]);
   const convoyRef = useRef(null);
   const taskRef = useRef(null);
-  const hintRef = useRef(null);
+  const activityRef = useRef(null);
   const goRef = useRef(null);
 
   useLayoutEffect(() => {
@@ -135,7 +135,8 @@ function Journey() {
           else row.removeAttribute("aria-current");
         });
         taskRef.current.hidden = target !== 0;
-        hintRef.current.hidden = busy;
+        activityRef.current.textContent = activities[target];
+        activityRef.current.hidden = busy;
         const lastStop = !busy && room === buttons.length - 1;
         goRef.current.hidden = lastStop;
         goRef.current.disabled = busy || lastStop;
@@ -294,7 +295,7 @@ function Journey() {
           <footer>
             <div aria-live="polite">
               <b ref={taskRef}>{officeName}</b>
-              <div ref={hintRef}>Хөтөлбөрөөс очих газраа сонгоорой.</div>
+              <div ref={activityRef}>{activities[0]}</div>
             </div>
             <button ref={goRef} type="button" disabled>Дараагийн газар руу</button>
           </footer>

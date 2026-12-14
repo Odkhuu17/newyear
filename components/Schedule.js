@@ -1,4 +1,4 @@
-const activities = ["Оффист цуглах", "Хамтдаа хоол хийх", "Баярын оройн зоог"];
+export const activities = ["Оффист цуглах", "Хамтдаа хоол хийх", "Баярын оройн зоог"];
 
 function Office() {
   return <>
