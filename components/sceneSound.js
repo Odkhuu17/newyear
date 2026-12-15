@@ -7,6 +7,7 @@ export function sceneSound(audio, master) {
 
   return (room) => {
     stop?.();
+    stop = undefined;
     if (room == null) return;
     const bus = audio.createGain();
     bus.gain.value = 0;
@@ -43,7 +44,7 @@ export function sceneSound(audio, master) {
       source.connect(filter);
       play(source, volume, length, 0, filter);
     }
-    let timer;
+    let timer, finishCooking;
     if (room === 0) {
       const melody = [76,79,83,86,84,83,79,null,74,78,81,83,79,76,74,null];
       let beat = 0;
@@ -58,7 +59,7 @@ export function sceneSound(audio, master) {
     } else if (room === 1) {
       hiss(3600, .055, 11);
       timer = setInterval(() => hiss(1800+Math.random()*3800,.085,.08), 195);
-      setTimeout(() => clearInterval(timer), 7600);
+      finishCooking = setTimeout(() => clearInterval(timer), 7600);
     } else if (room === 2) {
       function clink() {
         note(1510,.105,.75,.94);
@@ -74,6 +75,7 @@ export function sceneSound(audio, master) {
     }
     stop = () => {
       clearInterval(timer);
+      clearTimeout(finishCooking);
       bus.gain.setTargetAtTime(0,audio.currentTime,.025);
       for (const source of sources) source.stop(audio.currentTime+.12);
       setTimeout(() => bus.disconnect(), 160);

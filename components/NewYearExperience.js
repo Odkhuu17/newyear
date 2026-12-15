@@ -137,6 +137,7 @@ function Journey({sound, muted, setMuted}) {
         convoy.hidden = !busy || reducedMotion.matches;
         convoy.classList.toggle("reverse", target < room);
         buttons.forEach((button, index) => {
+          button.disabled = busy;
           const row = button.parentElement;
           row.classList.toggle("done", visited.has(index) && index !== target);
           row.classList.toggle("travelling", busy && index === target);
@@ -220,8 +221,7 @@ function Journey({sound, muted, setMuted}) {
         context.restore();
       };
 
-      const pointer = { x: -1, y: -1, giftHover: 0, elapsed: 0 };
-      // The gift button tracks the parcel in the same coordinate system as the canvas.
+      const pointer = { giftHover: 0 };
       function drawRoom(index, seconds, zoom=1) {
         context.save();
         if (zoom !== 1) {
@@ -235,11 +235,11 @@ function Journey({sound, muted, setMuted}) {
       }
       let previousFrame = entered;
       const frame = (now) => {
-        pointer.elapsed = Math.max(0, now - previousFrame);
+        const elapsed = Math.max(0, now - previousFrame);
         previousFrame = now;
         const giftButton = giftRef.current;
         const over = giftButton?.matches(":hover, :focus-visible");
-        pointer.giftHover += (Number(!!over)-pointer.giftHover)*(1-Math.exp(-pointer.elapsed/85));
+        pointer.giftHover += (Number(!!over)-pointer.giftHover)*(1-Math.exp(-elapsed/85));
         const progress = Math.max(0, (now - started) / 2000);
         if (room !== target && progress >= 1) {
           room = target;
@@ -248,12 +248,16 @@ function Journey({sound, muted, setMuted}) {
         }
         const seconds = Math.max(0, now-entered)/1000;
         if (room === target) {
-          drawRoom(room, seconds);
-          if (room === 2 && seconds >= 7.4 && !captured) {
-            captured = true;
-            window.interior(2,7.4,pointer,true);
-            setPhoto(makePrint(canvas));
-            setShowPhoto(true);
+          if (room === 2 && !captured && seconds >= 7) {
+            // Hold the group pose briefly, then print exactly the frame on screen.
+            window.interior(2,Math.min(seconds,8.3),pointer,true);
+            if (seconds >= 8.3) {
+              captured = true;
+              setPhoto(makePrint(canvas));
+              setShowPhoto(true);
+            }
+          } else {
+            drawRoom(room, seconds);
           }
         } else {
           const edge = reducedMotion.matches ? 0 : .18;
@@ -311,7 +315,7 @@ function Journey({sound, muted, setMuted}) {
     };
 
     return setup();
-  }, []);
+  }, [sound]);
 
   return (
     <main className="journey" data-room={active} data-expanded={expanded}>

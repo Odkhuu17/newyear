@@ -46,7 +46,7 @@ function interior(room,time,pointer,portrait=false){
  }
  function firework(x,y,offset,color){
   if(time<3.2&&!portrait)return
-  const t=portrait?.52:((time-3.2+offset)%2.7)/1.5
+  const t=portrait ? .52 : ((time-3.2+offset)%2.7)/1.5
   if(t>1)return
   c.save()
   c.globalAlpha=Math.min(1,(1-t)*2)
@@ -54,7 +54,7 @@ function interior(room,time,pointer,portrait=false){
   for(let j=0;j<18;j++){
    const a=Math.PI*j/9
    for(let k=0;k<3;k++){
-    const d=radius*(1-.12*k)*(j%2?.72:1)
+    const d=radius*(1-.12*k)*(j%2 ? .72 : 1)
     r(x+d*Math.cos(a),y+d*Math.sin(a)+t*t*6,1,1,k===0?cream:color)
    }
   }
@@ -63,8 +63,8 @@ function interior(room,time,pointer,portrait=false){
  function confetti(){
   for(let i=0;i<100;i++){
    const x=(i*67+4*Math.sin(3*time+i))%240
-   const y=portrait?(i*31)%145:((time-4)*(29+i%13)-i*1.2)%170
-   if(y<0||portrait&&y>27&&y<117&&x>12&&x<228)continue
+   const y=portrait?(i*31+time*12)%145:((time-4)*(29+i%13)-i*1.2)%170
+   if(y<0||portrait&&y>26&&y<120&&x>12&&x<228)continue
    r(x,y,1+Math.round(Math.abs(Math.cos(time*4+i))),2,i%3?amber:cream)
   }
  }
@@ -384,6 +384,7 @@ function interior(room,time,pointer,portrait=false){
    c.restore();return
   }
   let u=16,v=-24
+  if(action==='pose'){u=9;v=-16}
   if(action==='walk'){u=10-6*stride;v=-19-3*Math.abs(stride)}
   if(action==='wave') {u=17+4*Math.sin(time*6+id);v=-42}
   if(action==='toast'){
@@ -654,7 +655,7 @@ function interior(room,time,pointer,portrait=false){
    c.save()
    c.translate(23+col*32+(id<7?3:-3),id<7?82:139)
    c.scale(.84,.84)
-   person(0,0,id,col<4?1:-1,'talk')
+   person(0,0,id,col<4?1:-1,'pose')
    c.restore()
   }
   confetti()
