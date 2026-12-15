@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { winterScene } from "./winterScene";
 import styles from "./Invitation.module.css";
 
-import { activities, activityArt, dressCode } from "./Schedule";
+import { activities, activityArt, dressCode, times } from "./Schedule";
 import { invitationSound } from "./invitationSound";
 
 // Mouth centre, smile width and tilt in each portrait's 140-unit square.
@@ -100,8 +100,6 @@ function PortraitRow({ portraits, start }) {
     </svg>
   );
 }
-
-const times = ["09:00", "12:00 – 17:00", "18:00 – 00:00"];
 
 // Both sides of the handoff use the same tilted, viewport-filling office.
 export function officeZoom(bounds) {

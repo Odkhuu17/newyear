@@ -1,4 +1,5 @@
 export const activities = ["Оффист цуглах", "Хамтдаа хоол хийх", "Баярын үдэш"];
+export const times = ["09:00", "12:00 – 17:00", "18:00 – 00:00"];
 export const dressCode = "Хувцаслалт: cocktail dress";
 
 function Office() {
@@ -74,6 +75,7 @@ export default function Schedule({officeName, stopRefs, convoyRef}) {
                 </svg>
                 <strong>
                   {activities[index]}
+                  <span className="stop-time">{times[index]}</span>
                   {index === 0 && <span>{officeName}</span>}
                   {index === 2 && <span>{dressCode}</span>}
                 </strong>

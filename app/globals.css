@@ -121,6 +121,7 @@ button:disabled { cursor: wait; opacity: 0.8; }
 .stop-art { width: 58px; flex: none; overflow: visible; }
 .stop strong { font-size: 16px; line-height: 1.32; }
 .stop span { display: block; margin-top: 6px; font-size: 13px; color: #bed0eb; font-weight: 400; }
+.stop .stop-time { color: #ffda79; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stop:hover, .stop:focus-visible { border-color: #8db7db; }
 .stop:active { transform: none; box-shadow: inset 0 3px #10213c; }
 .done i { font-size: 0; border-color: #62dec9; background: #174749; }
