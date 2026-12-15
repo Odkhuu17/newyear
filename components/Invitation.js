@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { winterScene } from "./winterScene";
 import styles from "./Invitation.module.css";
 
+import { activities, activityArt, dressCode } from "./Schedule";
 import { invitationSound } from "./invitationSound";
 
 // Mouth centre, smile width and tilt in each portrait's 140-unit square.
@@ -100,7 +101,118 @@ function PortraitRow({ portraits, start }) {
   );
 }
 
-function Envelope({ preview }) {
+const times = ["09:00", "12:00 – 17:00", "18:00 – 00:00"];
+
+// Both sides of the handoff use the same tilted, viewport-filling office.
+export function officeZoom(bounds) {
+  const dx = innerWidth / 2 - bounds.left - bounds.width / 2;
+  const dy = innerHeight / 2 - bounds.top - bounds.height / 2;
+  const width = Math.max(innerWidth * 1.288, innerHeight * 2.12);
+  return `translate(${dx}px, ${dy}px) rotate(-12deg) scale(${width / bounds.width})`;
+}
+
+function ProgramLetter({ onOpen, preview, envelope }) {
+  const paper = useRef(null);
+  const [entering, setEntering] = useState(false);
+
+  useLayoutEffect(() => {
+    const sheet = paper.current;
+    if (!sheet.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const pocket = envelope.current.getBoundingClientRect();
+    const page = sheet.getBoundingClientRect();
+    const dx = pocket.left + pocket.width / 2 - page.left - page.width / 2;
+    const dy = pocket.top + pocket.height / 2 - page.top - page.height / 2;
+    // Match the pocket's 200 × 128 viewBox and its V-shaped front edge.
+    const unit = pocket.width / 200;
+    const scale = 176 * unit / page.width;
+    const angle = 12 * Math.PI / 180;
+    const tiltedHeight = page.height * Math.cos(angle) + page.width * Math.sin(angle);
+    const liftedScale = Math.min(scale, (innerHeight - 88 * unit - 24) / tiltedHeight);
+    const lift = (y, size) =>
+      `translate(${dx}px, ${dy}px) rotate(-12deg) translateY(${y}px) scale(${size})`;
+    const start = page.height * scale / 2 - 55 * unit;
+    // Keep the lower part behind the envelope until the pocket drops.
+    const pocketClip = (y, size) => {
+      const center = page.height / 2 + (29 * unit - y) / size;
+      const side = center - page.width * .6 * (71 / 98);
+      return `polygon(-10% -10%, 110% -10%, 110% ${side}px, 50% ${center}px, -10% ${side}px)`;
+    };
+    const midway = -30 * unit;
+    const clear = "polygon(-10% -10%, 110% -10%, 110% 110%, 50% 110%, -10% 110%)";
+    const animation = sheet.animate([
+      { transform: lift(start, scale), clipPath: pocketClip(start, scale), easing: "ease-in" },
+      { offset: .32, transform: lift(midway, liftedScale), clipPath: pocketClip(midway, liftedScale), easing: "ease-out" },
+      { offset: .51, transform: lift(-44 * unit, liftedScale), clipPath: clear, easing: "ease-in-out" },
+      { offset: .68, transform: lift(-22 * unit, liftedScale), clipPath: clear, easing: "cubic-bezier(.2,.7,.25,1)" },
+      { transform: "translate(0px, 0px) rotate(0deg) translateY(0px) scale(1)", clipPath: clear },
+    ], { delay: 310, duration: 1330, fill: "backwards" });
+    return () => animation.cancel();
+  }, [envelope]);
+
+  useEffect(() => {
+    if (!entering) return;
+    const sheet = paper.current;
+    const image = sheet.querySelector("img");
+    if (!image || !sheet.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      onOpen();
+      return;
+    }
+    const bounds = image.getBoundingClientRect();
+    const page = sheet.getBoundingClientRect();
+    const x = bounds.left + bounds.width / 2 - page.left;
+    const y = bounds.top + bounds.height / 2 - page.top;
+    sheet.style.transformOrigin = `${x}px ${y}px`;
+    const zoom = sheet.animate([
+      { transform: "translate(0,0) rotate(0deg) scale(1)" },
+      { transform: officeZoom(bounds) },
+    ], { duration: 850, easing: "cubic-bezier(.52,0,.42,1)", fill: "forwards" });
+    zoom.onfinish = onOpen;
+    return () => zoom.cancel();
+  }, [entering, onOpen]);
+
+  return (
+    <section className={styles.programLetter} data-entering={entering} aria-labelledby="letter-heading">
+      <div ref={paper} className={styles.paper}>
+        <h1 id="letter-heading">Шинэ жилийн урилга</h1>
+        <div className={styles.divider} aria-hidden="true">✦</div>
+        <p className={styles.message}>
+          Нэгэн зорилгын төлөө сэтгэл, зүтгэлээ нэгтгэн, амжилт бүтээлийн түүхийг хамтдаа бичилцэж буй эрхэм таныг{" "}
+          <strong>“ОРАНЖ ПЛАНЕТ” компанийн анхны шинэ жилийн баярын цэнгүүнд</strong>{" "}
+          хүрэлцэн ирж, баярын үдшийг улам гэрэлтүүлэхийг хүсэж байна.
+        </p>
+        <h2 className={styles.divider}>Хөтөлбөр</h2>
+        <ol>
+          {activityArt.map((Art, index) => (
+            <li key={activities[index]}>
+              <svg viewBox="0 0 32 32" shapeRendering="crispEdges" aria-hidden="true"><Art /></svg>
+              <strong>
+                {activities[index]}
+                {index === 2 && <small>{dressCode}</small>}
+              </strong>
+              <span>{times[index]}</span>
+            </li>
+          ))}
+        </ol>
+        <button type="button" disabled={entering} onClick={() => setEntering(true)} aria-label="Оффис руу орох">
+          {preview && <img src={preview} width="960" height="580" alt="" />}
+          <svg className={styles.rays} viewBox="-130 -78 260 156" preserveAspectRatio="none" aria-hidden="true">
+            {["1 1", "-1 1", "1 -1", "-1 -1"].map(scale => (
+              <path key={scale} transform={`scale(${scale})`} d="
+                M17 87 L20 104 L22 87 Z M49 87 L59 110 L55 87 Z
+                M84 87 L96 102 L90 87 Z M119 87 L145 108 L126 86 Z
+                M139 64 L166 79 L140 58 Z M139 40 L156 43 L139 35 Z
+                M139 15 L171 15 L139 9 Z" />
+            ))}
+          </svg>
+          <TapHand />
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Envelope() {
   return (
     <svg className={styles.envelope} viewBox="0 0 200 128" aria-hidden="true">
       <defs>
@@ -157,32 +269,6 @@ function Envelope({ preview }) {
       {/* The inside of the flap unfolds behind the insert. */}
       <use href="#lid" className={styles.inside} fill="#971434" stroke="#ffbd64" strokeWidth="2" />
       </g>
-      <g className={styles.letter}>
-        <rect x="12" y="9" width="176" height="115" rx="3" fill="#fff4d6" />
-        <rect x="16" y="13" width="168" height="107" rx="2" fill="none" stroke="#d29946" />
-        <text x="100" y="32" textAnchor="middle" fontFamily="Georgia, serif" fontSize="12" fontWeight="bold" fill="#982139">Шинэ жилийн урилга</text>
-        <path d="M47 40H91M109 40H153" stroke="#d29946" />
-        <use href="#spark" x="100" y="40" fill="#d29946" />
-        <g fill="none" stroke="#86513b" strokeWidth="1.2" strokeLinecap="round" opacity=".8">
-          {[8, 9].map((words, row) => (
-            <g key={row} transform={`translate(${row === 0 ? 35 : 29} ${51 + row * 8})`}>
-              {Array.from({ length: words }, (_, column) => (
-                <path key={column} transform={`translate(${column * 16} 0)`}
-                  d={[
-                    "M0 0q7-8 3 0t5-2q-1 4 6 1",
-                    "M0 0q5-5 3 0q0 2 5-4t1 3q-2 3 5 0",
-                    "M0 0q3-6 4-1t4 0q6-4 1 3t5-4",
-                  ][(column + row) % 3]} />
-              ))}
-            </g>
-          ))}
-          <path d="M146 108q14-16 8-3t8-2q-5 8 11 0M146 113l28-4" stroke="#a32736" />
-        </g>
-        <g className={styles.picture}>
-          <rect x="58" y="64" width="84" height="52" rx="1" fill="#b87537" />
-          {preview && <image href={preview} x="60" y="66" width="80" height="48.333" />}
-        </g>
-      </g>
       <g className={styles.paperPocket}>
       <path d="M2 4L100 75L198 4V124H2Z" fill="url(#ruby)" stroke="#ef684d" strokeWidth="1.5" />
       <path d="M2 122L98 55H102L198 122V125H2Z" fill="url(#ruby)" stroke="#941638" strokeWidth="2" />
@@ -219,30 +305,68 @@ function Envelope({ preview }) {
   );
 }
 
-export default function Invitation({ assets, onOpen, portraits, sound, muted, setMuted }) {
+export function TapHand({ taxi = false }) {
+  return (
+    <svg className={taxi ? styles.taxiTap : styles.tap} viewBox="0 0 40 46" aria-hidden="true">
+      <path d="M14 25V6a3.5 3.5 0 0 1 7 0v12a3.5 3.5 0 0 1 7 0v2a3.5 3.5 0 0 1 6 2c3-1 5 1 5 4v6c0 5-4 8-4 12H15c0-4-6-10-11-17-3-5 1-8 5-6z"
+        fill="#fff9e2" stroke="#572034" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export default function Invitation({ assets, onOpen, closing, onClosed, portraits, sound, muted, setMuted }) {
   const background = useRef(null);
+  const envelope = useRef(null);
   const [preview, setPreview] = useState(null);
   const [opening, setOpening] = useState(false);
   const failed = assets === "error";
   const waiting = opening && assets === "loading";
-  const revealing = opening && assets === "ready";
+  const revealing = closing || (opening && assets === "ready");
+
+  const returning = useRef(closing);
+  useLayoutEffect(() => {
+    if (!closing) {
+      if (returning.current) envelope.current.focus({ preventScroll: true });
+      returning.current = false;
+      return;
+    }
+    const root = envelope.current.closest("main");
+    // Rewind the letter, flap and seal together, leaving looping effects alone.
+    const animations = root.getAnimations?.({ subtree: true }).filter(animation =>
+      Number.isFinite(animation.effect.getComputedTiming().endTime)
+    );
+    if (!animations?.length || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      onClosed();
+      return;
+    }
+    const end = Math.max(...animations.map(animation => animation.effect.getComputedTiming().endTime));
+    for (const animation of animations) {
+      const duration = animation.effect.getComputedTiming().endTime;
+      animation.effect.updateTiming({ endDelay: end - duration, fill: "both" });
+      animation.playbackRate = -1.6;
+      animation.currentTime = end;
+      animation.play();
+    }
+    animations[0].onfinish = onClosed;
+    return () => { animations[0].onfinish = null; };
+  }, [closing, onClosed]);
 
   useEffect(() => {
     if (!revealing) return;
+    sound.current?.play();
+    // A still of the office before the first arrival. Journey starts on click.
     const canvas = document.createElement("canvas");
     canvas.width = 960;
     canvas.height = 580;
     const context = canvas.getContext("2d");
-    // The journey uses the same renderer, beginning at exactly this frame.
     window.c = context;
-    window.box = (x, y, w, h, color) => {
+    window.box = (x, y, width, height, color) => {
       context.fillStyle = color;
-      context.fillRect(x, y, w, h);
+      context.fillRect(x, y, width, height);
     };
     window.interior(0, 0);
     setPreview(canvas.toDataURL());
-    sound.current?.play();
-  }, [revealing]);
+  }, [revealing, sound]);
 
   function open() {
     if (failed) return window.location.reload();
@@ -256,27 +380,25 @@ export default function Invitation({ assets, onOpen, portraits, sound, muted, se
   useEffect(() => winterScene(background.current), []);
 
   return (
-    <main className={styles.invitation} data-opening={revealing}>
+    <main className={styles.invitation} data-opening={revealing} inert={closing}>
       <canvas ref={background} className={styles.scene} aria-hidden="true" />
       <PortraitRow portraits={portraits} start={0} />
       <button
         type="button"
+        ref={envelope}
         className={styles.open}
         aria-label={failed ? "Дахин ачаалах" : waiting ? "Ачаалж байна" : "Урилгыг нээх"}
-        disabled={opening && !failed}
+        disabled={closing || (opening && !failed)}
         onClick={open}
       >
-        <Envelope preview={preview} />
+        <Envelope />
         {revealing && <span className={styles.dust} aria-hidden="true">
           {Array.from({ length: 24 }, (_, i) => (
             <i key={i} style={{ transform: `rotate(${i * 15}deg)`, "--reach": `${54 + i * 37 % 52}px` }} />
           ))}
         </span>}
-        {!opening && !failed && (
-          <svg className={styles.tap} viewBox="0 0 40 46" aria-hidden="true">
-            <path d="M14 25V6a3.5 3.5 0 0 1 7 0v12a3.5 3.5 0 0 1 7 0v2a3.5 3.5 0 0 1 6 2c3-1 5 1 5 4v6c0 5-4 8-4 12H15c0-4-6-10-11-17-3-5 1-8 5-6z"
-              fill="#fff9e2" stroke="#572034" strokeWidth="2" strokeLinejoin="round" />
-          </svg>
+        {!revealing && !opening && !failed && (
+          <TapHand />
         )}
         {(waiting || failed) && <span className={styles.status} role="status">
           {failed ? "Дахин ачаалах" : "Ачаалж байна…"}
@@ -293,9 +415,7 @@ export default function Invitation({ assets, onOpen, portraits, sound, muted, se
           <path d={muted ? "M16 9l6 6m0-6-6 6" : "M16 9q3 3 0 6M19 5q7 7 0 14"} />
         </svg>
       </button>
-      {revealing && (
-        <div className={styles.reveal} onAnimationEnd={onOpen} aria-hidden="true" />
-      )}
+      {revealing && <ProgramLetter envelope={envelope} onOpen={onOpen} preview={preview} />}
     </main>
   );
 }

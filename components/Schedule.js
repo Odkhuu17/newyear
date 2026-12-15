@@ -1,4 +1,5 @@
-export const activities = ["Оффист цуглах", "Хамтдаа хоол хийх", "Баярын оройн зоог"];
+export const activities = ["Оффист цуглах", "Хамтдаа хоол хийх", "Баярын үдэш"];
+export const dressCode = "Хувцаслалт: cocktail dress";
 
 function Office() {
   return <>
@@ -55,13 +56,15 @@ function Van({color}) {
   </svg>;
 }
 
+export const activityArt = [Office, Kitchen, Toast];
+
 export default function Schedule({officeName, stopRefs, convoyRef}) {
   return (
     <aside className="schedule" aria-label="Хөтөлбөр">
       <h2>Хөтөлбөр</h2>
       <div className="route">
         <ol>
-          {[Office, Kitchen, Toast].map((Art, index) => (
+          {activityArt.map((Art, index) => (
             <li key={activities[index]}>
               <button ref={element => { stopRefs.current[index] = element; }}
                 className="stop" type="button">
@@ -72,6 +75,7 @@ export default function Schedule({officeName, stopRefs, convoyRef}) {
                 <strong>
                   {activities[index]}
                   {index === 0 && <span>{officeName}</span>}
+                  {index === 2 && <span>{dressCode}</span>}
                 </strong>
               </button>
             </li>

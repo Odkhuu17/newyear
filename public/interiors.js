@@ -14,9 +14,66 @@ const featuredGuest=9
 // Evening wear follows each portrait even when the seating order changes.
 const gowns={3:'#bc2457',8:'#196e68',12:'#7952aa'}
 const jackets=['#152340','#2e2941','#203e51','#422539','#173a3a','#252c43']
-function interior(room,time,pointer,portrait=false){
+// Use the same walking distances for the guests and the clock's progress bar.
+const officePlan=(()=>{
+  const sx=135/232,first=1.2,interval=.95,speed=46
+  const group=[[30,38],[58,38],[86,38],[124,38],
+   [196,76],[50,73],[96,73],[134,72],[166,74],[182,134],
+   [78,134],[70,75],[116,132],[149,133]]
+  // Fill the far places first, keeping the aisle between desks clear.
+  const arrivals=[featuredGuest,13,12,10,4,8,7,6,3,2,1,0,11,5]
+  const routes=arrivals.map((id,order)=>{
+   const [x,y]=group[id]
+   const path=[[-23,38],[13,38]]
+   if(y>100)path.push([25,51],[66,53],[66,114],[x,115])
+   else if(y>50)path.push([24,51],[x,53])
+   path.push([x,y])
+   const segments=path.slice(1).map(([u,v],i)=>{
+    const [a,b]=path[i]
+    return {a,b,u,v,length:Math.hypot((u-a)*sx,v-b)}
+   })
+   const start=first+order*interval
+   const finish=start+segments.reduce((sum,segment)=>sum+segment.length,0)/speed
+   return {id,start,finish,segments}
+  })
+  const finish=Math.max(...routes.map(route=>route.finish))
+  return {sx,first,interval,speed,group,routes,finish}
+})()
+// The curbside pickup and the road scene share the same 56 x 30 sprite.
+function drawXLVan(x,y,color,scale=1){
+  const night='#101b34',ice='#eff8ff',gold='#ffd253'
+  c.save();c.translate(x,y);c.scale(scale,scale)
+  box(0, 5, 46, 19, color);
+  box(3, 3, 36, 2, color);
+  box(46, 10, 5, 14, color);
+  box(51, 15, 4, 9, color);
+  box(0, 18, 55, 2, "#ed9444");
+  for (const offset of [3, 13, 23, 36]) {
+    box(offset, 7, 8, 8, night);
+    box(offset + 1, 8, 4, 2, "#719bc0");
+  }
+  box(44, 10, 4, 5, night);
+  box(53, 17, 3, 3, ice);
+  box(0, 16, 2, 4, "#fc5764");
+  box(16, 0, 11, 4, gold);
+  for (const offset of [6, 38]) {
+    box(offset, 21, 10, 8, night);
+    box(offset + 1, 20, 8, 10, night);
+    box(offset + 3, 23, 4, 4, "#8ba3b8");
+  }
+  c.restore()
+}
+function interior(room,time,pointer){
  const ink='#181b35',ice='#d8f1ff',cream='#fff3ce',red='#ed5963',amber='#ffc65c',teal='#41cfb9'
  const kitchen=room===1,party=room===2
+ const midnight=15
+ const changeStart=3,changeDuration=3,toastStart=changeStart+changeDuration
+ const phase=party?Math.max(0,Math.min(1,(time-changeStart)/changeDuration)):0
+ const changing=phase>0&&phase<1
+ // Gather light at the feet, sweep upwards, then scatter the last sparks.
+ const sweep=Math.max(0,Math.min(1,(phase-.12)/.7))
+ const reveal=sweep*sweep*(3-2*sweep)
+ const magic=changing&&!pointer?.reducedMotion?Math.sin(phase*Math.PI):0
  const r=(x,y,w,h,color)=>box(Math.round(x),Math.round(y),w,h,color)
  function line(x,y,u,v,color,w=1){
   const n=Math.ceil(Math.max(Math.abs(x-u),Math.abs(y-v),1))
@@ -44,27 +101,53 @@ function interior(room,time,pointer,portrait=false){
    r(x,y+(i*13)%31,4+Math.round(3*Math.sin(time*1.3+i)),1,i%2?'#ffdf9933':'#bedcff33')
   }
  }
- function firework(x,y,offset,color){
-  if(time<3.2&&!portrait)return
-  const t=portrait ? .52 : ((time-3.2+offset)%2.7)/1.5
-  if(t>1)return
-  c.save()
-  c.globalAlpha=Math.min(1,(1-t)*2)
-  const radius=18*(1-(1-t)**3)
-  for(let j=0;j<18;j++){
-   const a=Math.PI*j/9
-   for(let k=0;k<3;k++){
-    const d=radius*(1-.12*k)*(j%2 ? .72 : 1)
-    r(x+d*Math.cos(a),y+d*Math.sin(a)+t*t*6,1,1,k===0?cream:color)
+ function midnightShow(){
+  const elapsed=time-midnight
+  if(elapsed<0||elapsed>8)return
+  const colors=['#ffcb50','#ff5276','#54eaff','#bc88ff','#57ffab']
+  const reduced=pointer?.reducedMotion
+  function burst(x,y,delay,size,color){
+   const age=elapsed-delay
+   if(age<-.48||age>=2.1)return
+   if(age<0){
+    if(reduced)return
+    const head=y+42*(age/.48)**2
+    for(let k=0;k<7;k++)r(x,head+2*k,1,1,k<3?cream:color)
+    return
    }
+   const t=age/2.1
+   c.save()
+   c.globalAlpha=Math.min(1,(1-t)*2)
+   if(reduced)c.globalAlpha=Math.sin(t*Math.PI)*.7
+   const radius=reduced?size*.68:size*(1-(1-t)**4)
+   glow(x,y,size,color+'66')
+   if(!reduced && age<.32)glow(x,y,15*(1-age/.32),cream)
+   for(let i=0;i<40;i++){
+    const angle=i*Math.PI/20+delay
+    const d=radius*(i%2 ? .6 : 1)*(.93+.07*Math.cos(i*3))
+    const dx=d*Math.cos(angle),dy=d*Math.sin(angle)
+    const fall=reduced?0:t*t*24
+    for(let j=0;j<4;j++){
+     const trail=1-j*.065
+     const bright=j===0 && (i%3===0||Math.sin(i+age*12)>.5)
+     r(x+dx*trail,y+dy*trail+fall*trail*trail,bright?2:1,1,bright?cream:color)
+    }
+   }
+   c.restore()
   }
-  c.restore()
+  // Three opening blooms, a sweep across the skyline, then a golden cascade.
+  burst(120,30,0,30,colors[0])
+  burst(35,27,.35,30,colors[1])
+  burst(205,27,.35,30,colors[2])
+  for(let i=0;i<6;i++)burst(20+40*i,22+10*(i%2),1.6+i*.34,23,colors[(i+2)%5])
+  for(let i=0;i<5;i++)burst(22+49*i,25+5*(i%2),4.3+.24*Math.abs(2-i),32,colors[i])
+  burst(120,27,5.4,39,colors[0])
  }
- function confetti(){
+ function confetti(start){
   for(let i=0;i<100;i++){
    const x=(i*67+4*Math.sin(3*time+i))%240
-   const y=portrait?(i*31+time*12)%145:((time-4)*(29+i%13)-i*1.2)%170
-   if(y<0||portrait&&y>26&&y<120&&x>12&&x<228)continue
+   const y=((time-start)*(29+i%13)-i*1.2)%170
+   if(y<0)continue
    r(x,y,1+Math.round(Math.abs(Math.cos(time*4+i))),2,i%3?amber:cream)
   }
  }
@@ -74,13 +157,31 @@ function interior(room,time,pointer,portrait=false){
   r(x,y-h,3,h,amber);r(x+1,y-h+1,1,h-1,cream)
  }
  c.save();c.scale(4,4)
- if(!room){office();c.restore();return}
+ if(!room){
+  office()
+  const parked=pickup(officePlan.finish)
+  c.restore()
+  return parked
+ }
+ const mealStart=11,mealCycle=8,kitchenFinish=15
  const walkers=[]
  const table={x:19,y:46,s:.295},island={x:129,y:52,s:.28}
  const transfer=id=>Math.min(1,Math.max(0,(time-7-(id<6?id:id===6?0:id===7?5:id-8)*.24)/2.7))
  const seats=[]
- if(kitchen){studio();meal()}
- else restaurant()
+ if(kitchen){
+  studio()
+  sceneClock(12,17,0,kitchenFinish)
+  meal()
+ }else{
+  restaurant()
+  if(magic){
+   c.save();c.globalAlpha=.48*magic
+   r(0,0,240,145,'#0e082b')
+   c.restore()
+  }
+  midnightShow()
+  sceneClock(18,24,0,midnight)
+ }
  function restaurant(){
  r(0,0,240,145,'#64364b')
  for(let i=0;i<240;i+=12)r(i,0,1,101,'#ffffff0c')
@@ -94,8 +195,6 @@ function interior(room,time,pointer,portrait=false){
   let x=8+76*j
   r(x,14,72,63,ink);r(x+2,16,68,58,'#192b54')
   c.save();c.beginPath();c.rect(x+2,16,68,58);c.clip()
-  firework(x+20,26,j*.78,[red,teal,amber][j])
-  firework(x+52,30,1.45+j*.63,[amber,red,teal][j])
   for(let k=0;k<7;k++){
    const h=13+(k*13+j*17)%26
    r(x+3+k*9,74-h,8,h,k%2?'#304979':'#101e40')
@@ -258,26 +357,18 @@ function interior(room,time,pointer,portrait=false){
   // Compensate for the kitchen's narrower stage before pivoting at the neck.
   if(kitchen)c.scale(1.34,1)
   const pace=time*(1.8+id%5*.21)+id*2.7
-  const speaking=!portrait && Math.sin(pace*.84)>.45
-  if(!portrait){
-   c.translate(Math.sin(pace*.65)*1.1,speaking?Math.sin(pace*4)*.7:0)
-   c.rotate(tilt+.045*Math.sin(pace))
-  }
+  const speaking=Math.sin(pace*.84)>.45
+  c.translate(Math.sin(pace*.65)*1.1,speaking?Math.sin(pace*4)*.7:0)
+  c.rotate(tilt+.045*Math.sin(pace))
   c.imageSmoothingQuality='high'
   c.drawImage(image,-height/2,-29,height,height)
-  if(!portrait){
-   // Coordinates follow the individual portrait crops.
-   const eyes=[.51,.5,.48,.48,.5,.49,.48,.49,.5,.48,.49,.49,.5,.49]
-   const eyeY=-29+height*eyes[photo-1]
-   if((time+id*.79)%(3.1+(id%5)*.57)<.12){
-    for(const dx of [-.12,.12]){
-     r(dx*height-2,eyeY-1,4,2,'#e7a17b')
-     r(dx*height-2,eyeY,4,1,'#522d29')
-    }
-   }
-   if(speaking&&Math.sin(pace*4)>.05){
-    const mouthY=-29+height*[.76,.76,.74,.74,.76,.8,.74,.75,.78,.74,.74,.75,.73,.81][photo-1]
-    r(-2,mouthY,4,1,'#8d423c');r(-1,mouthY+1,2,1,'#632d31')
+  // Coordinates follow the individual portrait crops.
+  const eyes=[.51,.5,.48,.48,.5,.49,.48,.49,.5,.48,.49,.49,.5,.49]
+  const eyeY=-29+height*eyes[photo-1]
+  if((time+id*.79)%(3.1+(id%5)*.57)<.12){
+   for(const dx of [-.12,.12]){
+    r(dx*height-2,eyeY-1,4,2,'#e7a17b')
+    r(dx*height-2,eyeY,4,1,'#522d29')
    }
   }
   if(cooking){
@@ -316,32 +407,114 @@ function interior(room,time,pointer,portrait=false){
   r(-6,-26,4,2,cream)
   r(0,-21,2,2,amber);r(0,-17,2,2,amber)
  }
+ function transformation(id,edge,front){
+  c.save()
+  const flare=Math.max(0,Math.sin(Math.PI*Math.max(0,(phase-.64)/.36)))
+  const radius=12+6*magic
+  c.globalAlpha=magic
+  if(!front){
+   glow(0,-28,40,'#8c72ffb0')
+   glow(0,-4,23,'#60eeffbb')
+   // Narrow columns of light behind the silhouette.
+   for(let j=-3;j<=3;j++){
+    const h=20+magic*(40+10*Math.sin(id+j*7+phase*9))
+    r(j*5,-h,2,h,j%2?'#90dbff46':'#fff5bd4d')
+   }
+  }else{
+   glow(0,edge,20,'#ffde7899')
+  }
+  // Draw each ribbon in two passes so it wraps around the guest.
+  for(let band=0;band<2;band++){
+   const color=band?'#70eeff':'#ffce50'
+   const spin=phase*6*Math.PI+id*.6+band*Math.PI
+   for(let k=0;k<48;k++){
+    const a=k*Math.PI/24
+    if((k<24)!==front)continue
+    const x=radius*Math.cos(a)
+    const y=edge+4*Math.sin(a)+(band?1:-1)*(.29*x+3)
+    const strength=(1+Math.cos(a-spin))*.5
+    c.globalAlpha=magic*(.38+.62*strength)
+    r(x,y,2,strength>.75?2:1,strength>.94?cream:color)
+    if(strength>.995)spark(x,y)
+   }
+  }
+  if(front){
+   // The final stars fan out beside the face, keeping the portrait clear.
+   for(let k=0;k<12;k++){
+    const f=(phase*1.6+k/12+id*.37)%1
+    const side=k%2?1:-1
+    const x=side*(13+5*Math.sin(k+id+f*4)+flare*4)
+    const y=-5-49*f
+    c.globalAlpha=Math.min(1,magic+flare)*Math.sin(f*Math.PI)
+    if(k%3===0)spark(x,y)
+    else r(x,y,2,2,k%2?cream:'#b2faff')
+   }
+   if(flare>0){
+    c.globalAlpha=flare
+    for(const side of [-1,1]){
+     const x=side*(12+9*(phase-.64)/.36),y=-32-6*flare
+     glow(x,y,9,'#ffe583')
+     r(x-4,y,9,1,amber);r(x,y-5,1,11,cream);r(x-1,y-1,3,3,cream)
+    }
+   }
+  }
+  c.restore()
+ }
  function person(x,y,id,dir,action){
   const featured=id===featuredGuest
-  const gown=party && gowns[staff[id].photo]
-  const coat=party ? (gown || jackets[id%jackets.length]) :
+  const formal=phase===1
+  const gown=gowns[staff[id].photo]
+  const eveningCoat=gown || jackets[id%jackets.length]
+  const coat=formal ? eveningCoat :
    ['#d65561','#24ab9e','#7363ba','#d57a36','#407ab5','#ba5986','#418381','#9e5258','#b98027','#252433','#297d9b','#cb6952','#8b559d','#38a077'][id]
   const skin=featured?'#ef9e84':'#f6ab79'
   const moving=action==='walk'||action==='carry'
   const stride=moving?Math.sin(time*9+id):0
-  const bob=portrait?0:Math.round(Math.sin(time*(2.4+.15*(id%7))+id))
+  const bob=Math.round(Math.sin(time*(2.4+.15*(id%7))+id))
   c.save();c.translate(Math.round(x),y);c.scale(dir,1)
   r(-11,-2,24,3,'#231c3666')
+  const edge=Math.round(1-40*reveal)
+  if(magic){
+   c.translate(0,-6*magic)
+   transformation(id,edge,false)
+  }
   for(const dx of [-7,2]){
    const side=Math.sign(dx)
    const step=Math.round(5*stride*side)
    const lift=moving?Math.round(4*Math.max(0,side*Math.cos(time*9+id))):0
    line(dx,-17,dx+step,-6-lift,ink,6)
-   r(dx+step,-3-lift,8,3,featured&&!party?cream:'#11192a')
+   r(dx+step,-3-lift,8,3,featured&&reveal===0?cream:'#11192a')
   }
   c.translate(0,bob)
-  if(party)eveningWear(id,gown,coat,skin)
+  if(changing){
+   c.save()
+   c.beginPath();c.rect(-20,-42,40,42+edge);c.clip()
+  }
+  if(formal)eveningWear(id,gown,coat,skin)
   else{
    r(-9,-34,19,19,coat);r(-6,-35,12,3,featured?ink:cream)
    r(-3,-38,7,6,skin)
   }
+  if(action==='dress')sleeves(coat,false)
+  if(changing){
+   c.restore()
+   c.save()
+   c.beginPath();c.rect(-20,edge,40,42);c.clip()
+   eveningWear(id,gown,eveningCoat,skin)
+   sleeves(eveningCoat,true)
+   c.restore()
+  }
+  function sleeves(color,dressed){
+   for(const side of [-1,1]){
+    const palmX=side*(11+5*magic),palmY=-18-8*magic
+    line(side*9-2,-31,side*11-2,-24,color,5)
+    line(side*11-2,-24,palmX-2,palmY,color,4)
+    if(dressed)r(palmX-2,palmY-2,5,2,gown?amber:cream)
+    r(palmX-2,palmY,5,5,skin)
+   }
+  }
   const cooking=kitchen && !['meal','walk','carry'].includes(action)
-  const clink=action==='toast'?Math.min(1,(1-Math.cos(time*2.5))*.6):0
+  const clink=action==='toast'?Math.min(1,(1-Math.cos((time-toastStart)*2.5))*.6):0
   let tilt=.04*Math.sin(time*3+id)
   if(moving)tilt=.055*stride
   else if(cooking)tilt=.09+.04*Math.sin(time*5+id)
@@ -350,10 +523,14 @@ function interior(room,time,pointer,portrait=false){
   if(cooking){
    r(-8,-30,16,16,ice);r(-5,-25,10,6,'#9db6c5')
   }
+  if(action==='dress'){
+   if(magic)transformation(id,edge,true)
+   c.restore();return
+  }
   if(action!=='carry'){
    const swing=action==='walk'?Math.round(6*stride):0
    line(-11,-31,-11+swing,-21,coat,5);r(-11+swing,-19,5,5,skin)
-   if(party)r(-11,-21,5,2,gown?amber:cream)
+   if(formal)r(-11,-21,5,2,gown?amber:cream)
   }
   if(action==='carry'){
    for(const side of [-1,1]){
@@ -364,7 +541,7 @@ function interior(room,time,pointer,portrait=false){
    c.restore();return
   }
   if(action==='meal'){
-   const phase=(Math.max(0,time-11)+id*.117)%8
+   const phase=(Math.max(0,time-mealStart)+id*.117)%mealCycle
    const sip=phase>=5
    const lift=Math.min(1,(1-Math.cos((sip?(phase-5)/3:phase%2.5/2.5)*Math.PI*2))*.62)
    const u=19-10*lift,v=-20-(sip?10:15)*lift
@@ -384,7 +561,6 @@ function interior(room,time,pointer,portrait=false){
    c.restore();return
   }
   let u=16,v=-24
-  if(action==='pose'){u=9;v=-16}
   if(action==='walk'){u=10-6*stride;v=-19-3*Math.abs(stride)}
   if(action==='wave') {u=17+4*Math.sin(time*6+id);v=-42}
   if(action==='toast'){
@@ -534,10 +710,84 @@ function interior(room,time,pointer,portrait=false){
   }
   c.restore()
  }
+ function sceneClock(startHour,endHour,first,finish,sx=1){
+  c.save()
+  c.translate(120,1)
+  c.scale(.5/sx,.5)
+  r(-27,-1,54,22,'#080d1c')
+  r(-26,0,52,20,'#48516a')
+  // Fill the bezel clockwise over the scene duration.
+  const progress=Math.max(0,Math.min(1,(time-first)/(finish-first)))
+  const color=time>=finish?'#65ffb2':'#ffca24'
+  const width=52,height=16
+  let remaining=Math.floor(progress*2*(width+height))
+  function fillEdge(length){
+   const filled=Math.min(remaining,length)
+   remaining-=filled
+   return filled
+  }
+  r(0,0,fillEdge(width/2),2,color)
+  r(24,2,2,fillEdge(height),color)
+  const bottom=fillEdge(width)
+  r(26-bottom,18,bottom,2,color)
+  const left=fillEdge(height)
+  r(-26,18-left,2,left,color)
+  r(-26,0,fillEdge(width/2),2,color)
+  r(-24,2,48,16,'#210d17')
+  // Seven segments in order: top, upper right, lower right, bottom,
+  // lower left, upper left and middle.
+  const minutes=startHour*60+Math.floor(progress*(endHour-startHour)*60)
+  const hours=Math.floor(minutes/60)%24
+  const masks=[63,6,91,79,102,109,125,7,127,111]
+  const segments=[[1,4,6,2],[6,5,2,5],[6,10,2,5],[1,14,6,2],[0,10,2,5],[0,5,2,5],[1,9,6,2]]
+  const led='#ff3636'
+  c.shadowColor='#ff1010';c.shadowBlur=4
+  function digit(x,value){
+   segments.forEach(([dx,y,w,h],i)=>{
+    if(masks[value] & (1<<i))r(x+dx,y,w,h,led)
+   })
+  }
+  if(hours>0&&hours<10)c.translate(-5,0)
+  else digit(-22,Math.floor(hours/10))
+  digit(-12,hours%10)
+  r(-1,7,2,2,led);r(-1,11,2,2,led)
+  digit(4,Math.floor(minutes%60/10));digit(14,minutes%10)
+  c.restore()
+ }
+ function pickup(finish){
+  const elapsed=time-finish
+  if(elapsed<0)return false
+  const instant=pointer?.reducedMotion
+  c.save()
+  // Approach from the right, above the island and clear of the dining table.
+  if(kitchen){c.translate(240,-30);c.scale(-1,1)}
+  r(0,54,50,2,ice);r(0,56,50,51,'#273953');r(0,107,50,2,ice)
+  for(let x=0;x<50;x+=10)r(x,81,6,1,'#8096b5')
+  const parked=instant||elapsed>=.9
+  for(let i=0;i<2;i++){
+   const t=instant?1:Math.max(0,Math.min(1,(elapsed-i*.18)/.72))
+   const x=4-48*(1-t)**3,y=57+26*i
+   const lift=parked?(pointer?.vanLift?.[i]||0):0
+   const top=y-(instant?0:1.6*lift)
+   r(x,y+20,41,3,'#0c1830')
+   if(parked){
+    const pulse=instant?0:Math.sin(elapsed*4-i*.5)
+    glow(x+16,top+2,7+pulse,'#ffde7388')
+    glow(x+40,top+13,5+pulse,'#fff5be88')
+   }
+   c.save()
+   if(lift>.01){
+    c.shadowBlur=12*lift;c.shadowColor=amber
+   }
+   drawXLVan(x,top,i?'#ffd253':'#eff8ff',.74)
+   c.restore()
+  }
+  c.restore()
+  return parked
+ }
  function office(){
   // Square plan assumed from the sketch. The clear floor is 10 m × 10 m.
-  const metres=Math.sqrt(100), unit=135/metres
-  const sx=unit*metres/232
+  const {sx,first,interval}=officePlan
   const sunset=c.createLinearGradient(0,0,0,108)
   sunset.addColorStop(0,'#273862');sunset.addColorStop(.52,'#b46580');sunset.addColorStop(.85,'#ff9c60');sunset.addColorStop(1,'#ffde9a')
   r(0,0,240,145,sunset)
@@ -563,7 +813,6 @@ function interior(room,time,pointer,portrait=false){
   r(4,6,232,3,'#573746')
   for(let i=8;i<235;i+=8)r(i,3,3,3,[red,teal,amber,cream][(i/8+Math.floor(time*2))%4])
   r(-36,14,36,32,ink);r(-36,16,36,28,"#597694");r(-36,41,36,3,ice)
-  const first=1.2, interval=.95
   const open=Math.max(0,Math.min(1,(time-first+.45)*3,(first+interval*(staff.length-1)+1.1-time)*3))
   r(0,15,6,29,'#86b1d2');r(6,15,15,29,'#3b4862')
   for(let j=0;j<6;j++)r(7,18+j*4,12,1,'#556980')
@@ -575,6 +824,7 @@ function interior(room,time,pointer,portrait=false){
    r(x+1,y+1,w-2,h-2,'#df9b62');r(x+1,y+1,w-2,1,'#ffcf8d')
    for(let k=6;k<h-2;k+=5)r(x+2,y+k,w-4,1,'#cb8455')
   }
+  sceneClock(9,11,first,officePlan.finish,sx)
   top(144,10,34,34);top(176,29,60,15)
   r(174,31,6,12,'#df9b62')
   top(4,81,47,18);top(81,79,134,22)
@@ -615,23 +865,12 @@ function interior(room,time,pointer,portrait=false){
   }
   tv(22,129,46,11);tv(221,76,12,27)
   c.save();c.translate(218,134);c.scale(.41/sx,.41);fir(0,0);c.restore()
-  const group=[[30,38],[58,38],[86,38],[124,38],
-   [196,76],[50,73],[96,73],[134,72],[166,74],[182,134],
-   [78,134],[70,75],[116,132],[149,133]]
-  // Fill the far places first, keeping the aisle between desks clear.
-  const arrivals=[featuredGuest,13,12,10,4,8,7,6,3,2,1,0,11,5]
   const guests=[]
-  arrivals.forEach((id,order)=>{
-   const elapsed=time-first-order*interval
-   if(elapsed<0)return
-   let [x,y]=group[id]
-   const path=[[-23,38],[13,38]]
-   if(y>100)path.push([25,51],[66,53],[66,114],[x,115])
-   else if(y>50)path.push([24,51],[x,53])
-   path.push([x,y])
-   let remaining=elapsed*46,action=id%3===0?'wave':'talk',dir=x<112?1:-1
-   for(let i=1;i<path.length;i++){
-    const [a,b]=path[i-1],[u,v]=path[i],length=Math.hypot((u-a)*sx,v-b)
+  for(const {id,start,segments} of officePlan.routes){
+   if(time<start)continue
+   let [x,y]=officePlan.group[id]
+   let remaining=(time-start)*officePlan.speed,action=id%3===0?'wave':'talk',dir=x<112?1:-1
+   for(const {a,b,u,v,length} of segments){
     if(remaining<length){
      x=a+(u-a)*remaining/length;y=b+(v-b)*remaining/length
      action='walk';dir=u<a?-1:1;break
@@ -639,7 +878,7 @@ function interior(room,time,pointer,portrait=false){
     remaining-=length
    }
    guests.push({x,y,id,action,dir})
-  })
+  }
   guests.sort((a,b)=>a.y-b.y).forEach(({x,y,id,action,dir})=>{
    r(x-6,y-1,13,3,'#38283566')
    c.save();c.translate(Math.round(x),Math.round(y));c.scale(.38/sx,.38)
@@ -649,23 +888,11 @@ function interior(room,time,pointer,portrait=false){
   c.restore()
  }
  c.save()
- if(portrait){
-  for(let id=0;id<staff.length;id++){
-   const col=id%7
-   c.save()
-   c.translate(23+col*32+(id<7?3:-3),id<7?82:139)
-   c.scale(.84,.84)
-   person(0,0,id,col<4?1:-1,'pose')
-   c.restore()
-  }
-  confetti()
-  c.restore();c.restore();return
- }
  if(kitchen){c.translate(island.x,island.y);c.scale(island.s,.38)}
  else c.scale(.6,.6)
  {
   function guest(id,x,y,dir){
-   if(party)return person(x,y,id,dir,'toast')
+   if(party)return person(x,y,id,dir,time<toastStart?'dress':'toast')
    const p=transfer(id)
    if(!p)return person(x,y,id,dir,id>=8?'mix':id%3===1?'stir':'chop')
    if(p===1)return
@@ -743,6 +970,9 @@ function interior(room,time,pointer,portrait=false){
   c.translate(handX+(table.x+px*table.s-handX)*lower,handY+(table.y+py*.39-handY)*lower)
   c.scale(table.s,.39);serving(0,0,id);c.restore()
  }
- if(party&&time>=4&&time<10)confetti()
+ if(party&&time>=toastStart&&time<midnight)confetti(toastStart)
+ if(party&&time>=midnight&&time<midnight+8&&!pointer?.reducedMotion)confetti(midnight)
+ const parked=kitchen && pickup(kitchenFinish)
  c.restore()
+ return parked
 }

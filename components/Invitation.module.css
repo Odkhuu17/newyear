@@ -17,7 +17,7 @@
   background: #132251;
 }
 
-.scene, .reveal {
+.scene {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -50,11 +50,10 @@
 .open:focus-visible { outline: 3px dashed #ffe695; outline-offset: 12px; }
 .open:disabled { opacity: 1; }
 .open:enabled:active { transform: scale(.96); }
-.tap {
+.tap { top: 62%; left: 52%; width: 15%; }
+.taxiTap { top: 37%; left: 54%; width: 24%; }
+.tap, .taxiTap {
   position: absolute;
-  top: 62%;
-  left: 52%;
-  width: 15%;
   pointer-events: none;
   transform-origin: 42% 5%;
   filter: drop-shadow(0 3px 2px #49133280);
@@ -158,12 +157,10 @@
 
 .invitation[data-opening="true"] {
   .portraits { animation: fade .18s ease-out reverse both; pointer-events: none; }
-  --zoom-start: 1.6s;
-  --zoom-duration: .85s;
+
   .scene { animation: dim .85s ease both; }
-  .picture image { image-rendering: pixelated; }
   .envelope {
-    animation: settle 1.25s ease-in-out both, expandPaper var(--zoom-duration) var(--zoom-start) cubic-bezier(.52,0,.42,1) forwards;
+    animation: settle 1.25s ease-in-out both, expandPaper .42s 1.1s ease-in forwards;
   }
   .paperPocket { animation: dropPocket .46s .73s ease-in both; }
   .envelope { filter: none; }
@@ -171,12 +168,8 @@
   .seal { animation: unseal .2s ease-in both; }
   .front { animation: lift .19s .13s ease-in both; }
   .inside { animation: unfold .19s .32s ease-out both; }
-  .letter {
-    transform-origin: center;
-    animation: slide .8s .43s ease-in-out both;
-  }
 }
-.reveal { animation: fade calc(var(--zoom-start) + var(--zoom-duration)) linear both; }
+
 
 @keyframes float { 50% { transform: translateY(-3%); } }
 @keyframes shine { from { opacity: .3; } to { opacity: 1; } }
@@ -189,16 +182,12 @@
 @keyframes unseal { to { transform: scale(1.35); opacity: 0; } }
 @keyframes lift { to { transform: perspective(240px) rotateX(90deg); } }
 @keyframes unfold { from { transform: perspective(240px) rotateX(90deg); } to { transform: perspective(240px) rotateX(180deg); } }
-@keyframes slide {
-  48% { transform: translateY(-68px); }
-  100% { transform: translateY(-26.1667px); }
-}
 @keyframes dropPocket {
   to { transform: translateY(145px); opacity: 0; }
 }
 @keyframes expandPaper {
-  from { width: var(--size); }
-  to { width: max(322vw, 530dvh); }
+  from { scale: 1; opacity: 1; }
+  to { scale: 1.3; opacity: 0; visibility: hidden; }
 }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
@@ -207,6 +196,137 @@
     transition: none;
     animation: none !important;
   }
+  .taxiTap { animation: none; transform: rotate(-20deg); }
   .dust { display: none; }
-  .invitation[data-opening="true"] .reveal { animation: fade .01s !important; }
+  .invitation[data-opening="true"] :is(.open, .portraits) { visibility: hidden; }
 }
+
+.programLetter {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden auto;
+  padding: 76px 14px 32px;
+  animation: revealLetter .31s step-end;
+}
+@keyframes revealLetter { from { visibility: hidden; } to { visibility: visible; } }
+.invitation .sound { z-index: 2; }
+.paper {
+  width: min(100%, 580px);
+  padding: clamp(26px,5vh,44px) clamp(22px,5vw,48px);
+  background: radial-gradient(ellipse at top, #fffdf0, #fff1cd);
+  color: #422537;
+  border: 3px solid #ffdf92;
+  outline: 1px solid #ce994a;
+  outline-offset: -10px;
+  border-radius: 8px;
+  box-shadow: 0 8px #c9914d, 0 24px 60px #07091d80;
+}
+.paper h1 {
+  margin: 0;
+  font: bold clamp(22px,5.6vw,37px)/1.2 Georgia,serif;
+  color: #982139;
+}
+.message {
+  margin: 0 0 20px;
+  font: clamp(15px, 3.5vw, 17px)/1.45 Georgia, serif;
+  text-wrap: pretty;
+}
+.message strong { color: #982139; }
+.paper h2 {
+  font: bold clamp(19px, 4vw, 24px)/1.2 Georgia, serif;
+  color: #982139;
+}
+.divider {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  color: #c28736;
+  margin: 10px auto;
+}
+.divider::before, .divider::after { content: ""; width: 24%; height: 1px; background: #d29946; }
+.paper ol { padding: 0; margin: 0 0 22px; list-style: none; }
+.paper li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: clamp(9px,2vh,16px) 0;
+  text-align: left;
+  font-size: clamp(15px,3vw,18px);
+}
+.paper li + li { border-top: 1px dashed #c29861; }
+.paper li small { display: block; margin-top: 3px; font-size: 13px; font-weight: 500; color: #805030; }
+.paper li svg { width: 46px; padding: 5px; background: #203353; border-radius: 8px; }
+.paper li span { color: #92223a; font-weight: bold; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.paper button {
+  position: relative;
+  display: block;
+  width: min(78%, 36dvh, 260px);
+  aspect-ratio: 960 / 580;
+  margin: 0 auto;
+  padding: 0;
+  background: #fffdf0;
+  border: 3px solid #fffdf0;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #c28736, 0 5px 12px #6f411e44;
+}
+.paper button img { display: block; width: 100%; height: auto; }
+.paper button .tap {
+  top: 46%;
+  left: 55%;
+  width: 26%;
+  transform-origin: 44% 6%;
+  transform: rotate(-19deg);
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 3px 3px #200f36);
+  animation: none;
+}
+.paper button .tap path { fill: white; stroke: #271532; stroke-width: 2.5; }
+.rays {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: #ffb315;
+  filter: drop-shadow(0 1px #c87512);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .paper button { --tap-speed: 2.2s; animation: officePress var(--tap-speed) ease-in-out infinite; }
+  .paper button .tap { animation: officeTap var(--tap-speed) ease-in-out infinite; }
+  .paper button .rays { animation: officeRays var(--tap-speed) ease-out infinite; }
+  .paper button:active { animation: none; scale: .96; }
+}
+@keyframes officeTap {
+  0%, 70%, 100% { transform: translate(11%, 17%) rotate(-22deg); }
+  22%, 28%, 47%, 53% { transform: rotate(-19deg) scale(.88); }
+  38% { transform: translate(6%, 10%) rotate(-21deg); }
+}
+@keyframes officeRays {
+  0%, 21%, 46%, 100% { opacity: .55; scale: 1; }
+  27%, 52% { opacity: 1; scale: 1.06; }
+  42%, 75% { opacity: .35; scale: 1.1; }
+}
+@keyframes officePress {
+  0%, 17%, 35%, 42%, 60%, 100% { scale: 1; }
+  23%, 48% { scale: .97; box-shadow: 0 0 0 3px #ffbd36, 0 0 22px #ffc94b; }
+}
+.paper button:hover { box-shadow: 0 0 0 2px #b97522, 0 5px 16px #6f411e66; }
+.paper button:focus-visible { outline: 3px solid #203353; outline-offset: 4px; }
+@media (max-width: 530px) {
+  .paper li { grid-template-columns: auto 1fr; gap: 3px 12px; }
+  .paper li svg { grid-row: span 2; width: 40px; }
+  .paper li span { font-size: 14px; }
+}
+
+.programLetter[data-entering="true"] {
+  animation: none;
+  overflow: hidden;
+  z-index: 3;
+}
+.paper button:disabled { animation: none; opacity: 1; scale: 1; transform: none; }
+.paper button:disabled .tap,
+.paper button:disabled .rays { display: none; }

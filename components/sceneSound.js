@@ -34,7 +34,7 @@ export function sceneSound(audio, master) {
       play(tone, volume, length, delay);
       return tone;
     }
-    function hiss(hz, volume, length) {
+    function hiss(hz, volume, length, delay=0) {
       const source = audio.createBufferSource();
       source.buffer = noise;
       source.loop = true;
@@ -42,9 +42,9 @@ export function sceneSound(audio, master) {
       filter.type = "bandpass";
       filter.frequency.value = hz;
       source.connect(filter);
-      play(source, volume, length, 0, filter);
+      play(source, volume, length, delay, filter);
     }
-    let timer, finishCooking;
+    let timer, sceneTimeout;
     if (room === 0) {
       const melody = [76,79,83,86,84,83,79,null,74,78,81,83,79,76,74,null];
       let beat = 0;
@@ -59,14 +59,27 @@ export function sceneSound(audio, master) {
     } else if (room === 1) {
       hiss(3600, .055, 11);
       timer = setInterval(() => hiss(1800+Math.random()*3800,.085,.08), 195);
-      finishCooking = setTimeout(() => clearInterval(timer), 7600);
+      sceneTimeout = setTimeout(() => clearInterval(timer), 7600);
     } else if (room === 2) {
+      // Soft low booms and a short crackle follow the midnight bursts.
+      for (const offset of [0, .35, 1.6, 2.28, 2.96, 4.3, 4.78, 5.4]) {
+        const at = 15 + offset;
+        hiss(145, .32, 1.25, at);
+        hiss(2400, .045, .65, at + .08);
+      }
       function clink() {
         note(1510,.105,.75,.94);
         note(2040,.065,.65,1.03);
       }
-      clink();
-      timer = setInterval(clink, 800*Math.PI);
+      // Match the rising ribbons and the final starburst at the shoulders.
+      [659,784,988,1175,1319,1568,1976].forEach((hz,i) => {
+        note(hz,.065,.85,3+i*.32);
+      });
+      for (const hz of [784,988,1175,1568]) note(hz,.048,.65,5.35);
+      sceneTimeout = setTimeout(() => {
+        clink();
+        timer = setInterval(clink, 800*Math.PI);
+      }, 6000);
     } else {
       hiss(260,.16,1.95);
       const engine = note(66,.18,2.1);
@@ -75,7 +88,7 @@ export function sceneSound(audio, master) {
     }
     stop = () => {
       clearInterval(timer);
-      clearTimeout(finishCooking);
+      clearTimeout(sceneTimeout);
       bus.gain.setTargetAtTime(0,audio.currentTime,.025);
       for (const source of sources) source.stop(audio.currentTime+.12);
       setTimeout(() => bus.disconnect(), 160);

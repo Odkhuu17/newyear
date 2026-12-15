@@ -3,8 +3,8 @@
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
 import Schedule, { activities } from "./Schedule";
-import Keepsake, { makePrint } from "./Keepsake";
-import Invitation from "./Invitation";
+import Keepsake from "./Keepsake";
+import Invitation, { TapHand, officeZoom } from "./Invitation";
 
 import photo01 from "../public/team-01-pixel.png";
 import photo02 from "../public/team-02-pixel.png";
@@ -68,7 +68,7 @@ export default function NewYearExperience() {
   const [muted, setMuted] = useState(false);
   useEffect(() => () => sound.current?.close(), []);
   const audioProps = { sound, muted, setMuted };
-  const [opened, setOpened] = useState(false);
+  const [screen, setScreen] = useState("invitation");
 
   useEffect(() => {
     let active = true;
@@ -91,19 +91,26 @@ export default function NewYearExperience() {
     return () => { active = false; };
   }, []);
 
-  return opened
-    ? <Journey {...audioProps} />
-    : <Invitation {...audioProps} portraits={portraits} assets={assets} onOpen={() => setOpened(true)} />;
+  function restart() {
+    sound.current?.close();
+    sound.current = null;
+    setScreen("closing");
+  }
+
+  return screen === "journey"
+    ? <Journey {...audioProps} onRestart={restart} />
+    : <Invitation {...audioProps} portraits={portraits} assets={assets}
+        closing={screen === "closing"} onClosed={() => setScreen("invitation")}
+        onOpen={() => setScreen("journey")} />;
 }
 
-function Journey({sound, muted, setMuted}) {
-  const [expanded, setExpanded] = useState(true);
+function Journey({sound, muted, setMuted, onRestart}) {
   const [active, setActive] = useState(0);
   const [travelling, setTravelling] = useState(false);
   const [gift, setGift] = useState(false);
-  const [photo, setPhoto] = useState(null);
-  const [showPhoto, setShowPhoto] = useState(false);
   const giftRef = useRef(null);
+  const taxiRef = useRef(null);
+  const hoveredVan = useRef(-1);
   const canvasRef = useRef(null);
   const stopRefs = useRef([]);
   const convoyRef = useRef(null);
@@ -122,7 +129,6 @@ function Journey({sound, muted, setMuted}) {
 
       const buttons = stopRefs.current.filter(Boolean);
       const audio = sound.current;
-      let captured = false;
       let entered = performance.now();
       let room = 0;
       let target = 0;
@@ -151,9 +157,8 @@ function Journey({sound, muted, setMuted}) {
 
       const selectStop = (index) => {
         if (target === index || room !== target) return;
-        captured = false;
-        setPhoto(null);
-        setShowPhoto(false);
+        taxiRef.current.hidden = true;
+        hoveredVan.current = -1;
         target = index;
         started = performance.now();
         updateUi();
@@ -189,39 +194,16 @@ function Journey({sound, muted, setMuted}) {
           window.box(index * 24 - (Math.floor(progress * 240) % 24), 94, 12, 1, ice);
         }
 
-        const drawVan = (x, color) => {
-          context.save();
-          context.translate(x, Math.round(Math.sin(progress * 38 + x * 0.1)));
-          window.box(0, 66, 46, 19, color);
-          window.box(3, 64, 36, 2, color);
-          window.box(46, 71, 5, 14, color);
-          window.box(51, 76, 4, 9, color);
-          window.box(0, 79, 55, 2, "#ed9444");
-          for (const offset of [3, 13, 23, 36]) {
-            window.box(offset, 68, 8, 8, night);
-            window.box(offset + 1, 69, 4, 2, "#719bc0");
-          }
-          window.box(44, 71, 4, 5, night);
-          window.box(53, 78, 3, 3, ice);
-          window.box(0, 77, 2, 4, "#fc5764");
-          window.box(16, 61, 11, 4, gold);
-          for (const offset of [6, 38]) {
-            window.box(offset, 82, 10, 8, night);
-            window.box(offset + 1, 81, 8, 10, night);
-            window.box(offset + 3, 84, 4, 4, "#8ba3b8");
-          }
-          context.restore();
-        };
-
         const shift = Math.round(46 * (progress - 0.5));
-        drawVan(53 + shift, ice);
-        drawVan(132 + shift, gold);
+        for (const [x, color] of [[53 + shift, ice], [132 + shift, gold]]) {
+          window.drawXLVan(x, 61 + Math.round(Math.sin(progress * 38 + x * .1)), color);
+        }
         window.box(50, 116, 140, 2, "#384a68");
         window.box(50, 116, Math.round(140 * progress), 2, gold);
         context.restore();
       };
 
-      const pointer = { giftHover: 0 };
+      const pointer = { giftHover: 0, vanLift: [0, 0], reducedMotion: reducedMotion.matches };
       function drawRoom(index, seconds, zoom=1) {
         context.save();
         if (zoom !== 1) {
@@ -230,7 +212,8 @@ function Journey({sound, muted, setMuted}) {
           context.scale(zoom,zoom);
           context.translate(-480,-290);
         }
-        window.interior(index,seconds,pointer);
+        const parked = window.interior(index,seconds,pointer);
+        if (parked && room === target && taxiRef.current.hidden) taxiRef.current.hidden = false;
         context.restore();
       }
       let previousFrame = entered;
@@ -240,6 +223,10 @@ function Journey({sound, muted, setMuted}) {
         const giftButton = giftRef.current;
         const over = giftButton?.matches(":hover, :focus-visible");
         pointer.giftHover += (Number(!!over)-pointer.giftHover)*(1-Math.exp(-elapsed/85));
+        for (let i = 0; i < pointer.vanLift.length; i++) {
+          const lift = Number(hoveredVan.current === i);
+          pointer.vanLift[i] += (lift - pointer.vanLift[i]) * (1 - Math.exp(-elapsed / 65));
+        }
         const progress = Math.max(0, (now - started) / 2000);
         if (room !== target && progress >= 1) {
           room = target;
@@ -248,17 +235,7 @@ function Journey({sound, muted, setMuted}) {
         }
         const seconds = Math.max(0, now-entered)/1000;
         if (room === target) {
-          if (room === 2 && !captured && seconds >= 7) {
-            // Hold the group pose briefly, then print exactly the frame on screen.
-            window.interior(2,Math.min(seconds,8.3),pointer,true);
-            if (seconds >= 8.3) {
-              captured = true;
-              setPhoto(makePrint(canvas));
-              setShowPhoto(true);
-            }
-          } else {
-            drawRoom(room, seconds);
-          }
+          drawRoom(room, seconds);
         } else {
           const edge = reducedMotion.matches ? 0 : .18;
           if (progress < edge || progress > 1-edge) {
@@ -294,16 +271,10 @@ function Journey({sound, muted, setMuted}) {
       document.addEventListener("keydown", onKeydown);
       updateUi();
       frame(entered);
-      // Continue from the tilted office picture at the end of the invitation.
-      const bounds = canvas.getBoundingClientRect();
-      const pictureWidth = Math.max(innerWidth * 3.22, innerHeight * 5.3) * .4;
-      const dx = innerWidth / 2 - bounds.left - bounds.width / 2;
-      const dy = innerHeight * .49 - bounds.top - bounds.height / 2;
-      const transition = matchMedia("(prefers-reduced-motion: reduce)").matches ? null :
-        canvas.animate([
-          { transform: `translate(${dx}px, ${dy}px) rotate(-12deg) scale(${pictureWidth / bounds.width})`, borderRadius: "0" },
-          { transform: "none", borderRadius: "16px" },
-        ], { duration: 450, easing: "cubic-bezier(.3,0,.19,1)" });
+      const transition = reducedMotion.matches ? null : canvas.animate([
+        { transform: officeZoom(canvas.getBoundingClientRect()), borderRadius: "0" },
+        { transform: "none", borderRadius: "10px" },
+      ], { duration: 450, easing: "cubic-bezier(.3,0,.19,1)" });
 
       return () => {
         transition?.cancel();
@@ -318,7 +289,7 @@ function Journey({sound, muted, setMuted}) {
   }, [sound]);
 
   return (
-    <main className="journey" data-room={active} data-expanded={expanded}>
+    <main className="journey" data-room={active}>
       <header className="controls">
         <button aria-label="Орчны дуу" aria-pressed={!muted} onClick={() => {
           sound.current?.mute(!muted);
@@ -330,16 +301,27 @@ function Journey({sound, muted, setMuted}) {
           </svg>
         </button>
         <strong aria-live="polite">{activities[active]}</strong>
-        {photo && <button onClick={() => setShowPhoto(true)}>Зураг</button>}
-        <button aria-controls="program" aria-expanded={expanded} aria-label="Хөтөлбөр"
-          onClick={() => setExpanded(!expanded)}>
-          <span>Хөтөлбөр</span> {expanded ? "−" : "+"}
+        <button type="button" onClick={onRestart} title="Урилгыг хааж эхлэл рүү буцах">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M3 3v5h5M3 8a7 7 0 1 1 0 5" />
+          </svg>
+          Эхлэх
         </button>
       </header>
       <div className="stage">
         <div className="scene-frame">
           <canvas ref={canvasRef} width="960" height="580"
             aria-label={travelling ? "Замд яваа хоёр XL-VAN" : activities[active]} />
+          <button ref={taxiRef} hidden className="taxi-target"
+            aria-label={active === 1 ? "Таксинд сууж баярын үдэшт очих" : "Таксинд сууж хамтдаа хоол хийхээр явах"}
+            onPointerLeave={() => { hoveredVan.current = -1; }}
+            onClick={() => stopRefs.current[active + 1]?.click()}>
+            <TapHand taxi />
+            {[0, 1].map(index => (
+              <span key={index} className="van-area" aria-hidden="true"
+                onPointerEnter={() => { hoveredVan.current = index; }} />
+            ))}
+          </button>
           {active === 0 && !travelling && <button className="gift-target" ref={giftRef}
             aria-label="Нууц бэлгийг нээх" onClick={() => {
               sound.current?.play();
@@ -347,13 +329,10 @@ function Journey({sound, muted, setMuted}) {
             }} />}
         </div>
       </div>
-      <div id="program" hidden={!expanded}>
+      <div id="program">
         <Schedule officeName={officeName} stopRefs={stopRefs} convoyRef={convoyRef} />
       </div>
-      {(gift || showPhoto) && <Keepsake photo={photo} dismiss={() => {
-        setGift(false);
-        setShowPhoto(false);
-      }} />}
+      {gift && <Keepsake dismiss={() => setGift(false)} />}
     </main>
   );
 }
