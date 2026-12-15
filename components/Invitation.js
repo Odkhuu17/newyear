@@ -181,6 +181,11 @@ function ProgramLetter({ onOpen, preview, envelope }) {
           <strong>“ОРАНЖ ПЛАНЕТ” компанийн анхны шинэ жилийн баярын цэнгүүнд</strong>{" "}
           хүрэлцэн ирж, баярын үдшийг улам гэрэлтүүлэхийг хүсэж байна.
         </p>
+        <h2 className={styles.divider}>Хэзээ</h2>
+        <time className={styles.eventDate} dateTime="2026-12-22">
+          <strong>2026</strong> оны <strong>12</strong> дугаар сарын <strong>22</strong>-ны өдөр<br />
+          <strong>Мягмар</strong> гараг
+        </time>
         <h2 className={styles.divider}>Хөтөлбөр</h2>
         <ol>
           {activityArt.map((Art, index) => (

@@ -112,6 +112,7 @@ function Journey({sound, muted, setMuted, onRestart}) {
   const taxiRef = useRef(null);
   const hoveredVan = useRef(-1);
   const canvasRef = useRef(null);
+  const borderRef = useRef(null);
   const stopRefs = useRef([]);
   const convoyRef = useRef(null);
   useLayoutEffect(() => {
@@ -128,6 +129,19 @@ function Journey({sound, muted, setMuted, onRestart}) {
       };
 
       const buttons = stopRefs.current.filter(Boolean);
+      const border = borderRef.current;
+      const resize = new ResizeObserver(([entry]) => {
+        const { width, height } = entry.contentRect;
+        // Follow the canvas's 10px corners with the stroke inset by 2px.
+        border.setAttribute("d", `M${width / 2} 2 H${width - 10} a8 8 0 0 1 8 8
+          V${height - 10} a8 8 0 0 1 -8 8 H10 a8 8 0 0 1 -8 -8
+          V10 a8 8 0 0 1 8 -8 Z`);
+      });
+      resize.observe(border.ownerSVGElement);
+      function showProgress(progress) {
+        border.style.strokeDashoffset = 1 - progress;
+        border.style.stroke = progress === 1 ? "#65ffb2" : "#ffca24";
+      }
       const audio = sound.current;
       let entered = performance.now();
       let room = 0;
@@ -160,6 +174,7 @@ function Journey({sound, muted, setMuted, onRestart}) {
         taxiRef.current.hidden = true;
         hoveredVan.current = -1;
         target = index;
+        showProgress(0);
         started = performance.now();
         updateUi();
       };
@@ -212,7 +227,7 @@ function Journey({sound, muted, setMuted, onRestart}) {
           context.scale(zoom,zoom);
           context.translate(-480,-290);
         }
-        const parked = window.interior(index,seconds,pointer);
+        const parked = window.interior(index, seconds, pointer, room === target ? showProgress : undefined);
         if (parked && room === target && taxiRef.current.hidden) taxiRef.current.hidden = false;
         context.restore();
       }
@@ -278,6 +293,7 @@ function Journey({sound, muted, setMuted, onRestart}) {
 
       return () => {
         transition?.cancel();
+        resize.disconnect();
         audio?.scene(null);
         cancelAnimationFrame(animationFrame);
         buttons.forEach((button, index) => button.removeEventListener("click", handlers[index]));
@@ -312,6 +328,10 @@ function Journey({sound, muted, setMuted, onRestart}) {
         <div className="scene-frame">
           <canvas ref={canvasRef} width="960" height="580"
             aria-label={travelling ? "Замд яваа хоёр XL-VAN" : activities[active]} />
+          <svg className="scene-progress" aria-hidden="true">
+            <path ref={borderRef} pathLength="1" strokeDasharray="1" strokeDashoffset="1"
+              strokeWidth="4" fill="none" />
+          </svg>
           <button ref={taxiRef} hidden className="taxi-target"
             aria-label={active === 1 ? "Таксинд сууж баярын үдэшт очих" : "Таксинд сууж хамтдаа хоол хийхээр явах"}
             onPointerLeave={() => { hoveredVan.current = -1; }}

@@ -233,7 +233,13 @@
   font: clamp(15px, 3.5vw, 17px)/1.45 Georgia, serif;
   text-wrap: pretty;
 }
-.message strong { color: #982139; }
+.message strong, .eventDate strong { color: #982139; }
+.eventDate {
+  display: block;
+  margin-bottom: 20px;
+  font: clamp(14px, 3.8vw, 17px)/1.5 Georgia, serif;
+  text-wrap: balance;
+}
 .paper h2 {
   font: bold clamp(19px, 4vw, 24px)/1.2 Georgia, serif;
   color: #982139;

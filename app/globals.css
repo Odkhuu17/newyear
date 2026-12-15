@@ -195,6 +195,14 @@ button:disabled { cursor: wait; opacity: 0.8; }
 }
 .journey[data-room="1"] { --haze: #335887; }
 .journey[data-room="2"] { --haze: #492751; }
+.scene-progress {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
 .controls {
   grid-column: 1/-1;
   display: flex;

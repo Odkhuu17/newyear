@@ -63,7 +63,7 @@ function drawXLVan(x,y,color,scale=1){
   }
   c.restore()
 }
-function interior(room,time,pointer){
+function interior(room,time,pointer,onProgress){
  const ink='#181b35',ice='#d8f1ff',cream='#fff3ce',red='#ed5963',amber='#ffc65c',teal='#41cfb9'
  const kitchen=room===1,party=room===2
  const midnight=15
@@ -716,23 +716,8 @@ function interior(room,time,pointer){
   c.scale(.5/sx,.5)
   r(-27,-1,54,22,'#080d1c')
   r(-26,0,52,20,'#48516a')
-  // Fill the bezel clockwise over the scene duration.
   const progress=Math.max(0,Math.min(1,(time-first)/(finish-first)))
-  const color=time>=finish?'#65ffb2':'#ffca24'
-  const width=52,height=16
-  let remaining=Math.floor(progress*2*(width+height))
-  function fillEdge(length){
-   const filled=Math.min(remaining,length)
-   remaining-=filled
-   return filled
-  }
-  r(0,0,fillEdge(width/2),2,color)
-  r(24,2,2,fillEdge(height),color)
-  const bottom=fillEdge(width)
-  r(26-bottom,18,bottom,2,color)
-  const left=fillEdge(height)
-  r(-26,18-left,2,left,color)
-  r(-26,0,fillEdge(width/2),2,color)
+  onProgress?.(progress)
   r(-24,2,48,16,'#210d17')
   // Seven segments in order: top, upper right, lower right, bottom,
   // lower left, upper left and middle.
