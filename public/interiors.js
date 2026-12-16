@@ -43,7 +43,7 @@ const officePlan=(()=>{
 const sceneTimes=[
  {from:9,to:11,start:officePlan.first,end:officePlan.finish},
  {from:12,to:17,start:0,end:15},
- {from:18,to:24,start:0,end:15}
+ {from:18,to:24,start:0,end:6}
 ]
 const skyColors=[
  // Hour, zenith, low sky, horizon
@@ -107,7 +107,8 @@ function interior(room,time,pointer,onProgress){
  const kitchen=room===1,party=room===2
  const lightOutside=sceneLighting(room,time)
  const midnight=sceneTimes[2].end
- const changeStart=3,changeDuration=3,toastStart=changeStart+changeDuration
+ const fireworksEnd=midnight+3
+ const changeStart=midnight/3,changeDuration=midnight/3,toastStart=changeStart+changeDuration
  const phase=party?Math.max(0,Math.min(1,(time-changeStart)/changeDuration)):0
  const changing=phase>0&&phase<1
  // Gather light at the feet, sweep upwards, then scatter the last sparks.
@@ -143,25 +144,25 @@ function interior(room,time,pointer,onProgress){
  }
  function midnightShow(){
   const elapsed=time-midnight
-  if(elapsed<0||elapsed>8)return
+  if(elapsed<0||time>=fireworksEnd)return
   const colors=['#ffcb50','#ff5276','#54eaff','#bc88ff','#57ffab']
   const reduced=pointer?.reducedMotion
   function burst(x,y,delay,size,color){
    const age=elapsed-delay
-   if(age<-.48||age>=2.1)return
+   if(age<-.2||age>=.84)return
    if(age<0){
     if(reduced)return
-    const head=y+42*(age/.48)**2
+    const head=y+42*(age/.2)**2
     for(let k=0;k<7;k++)r(x,head+2*k,1,1,k<3?cream:color)
     return
    }
-   const t=age/2.1
+   const t=age/.84
    c.save()
    c.globalAlpha=Math.min(1,(1-t)*2)
    if(reduced)c.globalAlpha=Math.sin(t*Math.PI)*.7
    const radius=reduced?size*.68:size*(1-(1-t)**4)
    glow(x,y,size,color+'66')
-   if(!reduced && age<.32)glow(x,y,15*(1-age/.32),cream)
+   if(!reduced && age<.13)glow(x,y,15*(1-age/.13),cream)
    for(let i=0;i<40;i++){
     const angle=i*Math.PI/20+delay
     const d=radius*(i%2 ? .6 : 1)*(.93+.07*Math.cos(i*3))
@@ -177,11 +178,11 @@ function interior(room,time,pointer,onProgress){
   }
   // Three opening blooms, a sweep across the skyline, then a golden cascade.
   burst(120,30,0,30,colors[0])
-  burst(35,27,.35,30,colors[1])
-  burst(205,27,.35,30,colors[2])
-  for(let i=0;i<6;i++)burst(20+40*i,22+10*(i%2),1.6+i*.34,23,colors[(i+2)%5])
-  for(let i=0;i<5;i++)burst(22+49*i,25+5*(i%2),4.3+.24*Math.abs(2-i),32,colors[i])
-  burst(120,27,5.4,39,colors[0])
+  burst(35,27,.14,30,colors[1])
+  burst(205,27,.14,30,colors[2])
+  for(let i=0;i<6;i++)burst(20+40*i,22+10*(i%2),.64+i*.14,23,colors[(i+2)%5])
+  for(let i=0;i<5;i++)burst(22+49*i,25+5*(i%2),1.72+.1*Math.abs(2-i),32,colors[i])
+  burst(120,27,2.16,39,colors[0])
  }
  function confetti(start){
   for(let i=0;i<100;i++){
@@ -815,7 +816,10 @@ function interior(room,time,pointer,onProgress){
   c.scale(.5/sx,.5)
   r(-27,-1,54,22,'#080d1c')
   r(-26,0,52,20,'#48516a')
-  onProgress?.(lightOutside.progress)
+  // Prepare the photo during the fireworks so it opens on the last frame.
+  const progress=party?Math.min(1,time/fireworksEnd):lightOutside.progress
+  const postcard=party&&time>=midnight?(time>=fireworksEnd?'visible':'preparing'):null
+  onProgress?.(progress,postcard)
   r(-24,2,48,16,'#210d17')
   // Seven segments in order: top, upper right, lower right, bottom,
   // lower left, upper left and middle.
@@ -1054,7 +1058,7 @@ function interior(room,time,pointer,onProgress){
  }
  if(kitchen&&time<7&&!pointer?.reducedMotion)kitchenSurprises()
  if(party&&time>=toastStart&&time<midnight)confetti(toastStart)
- if(party&&time>=midnight&&time<midnight+8&&!pointer?.reducedMotion)confetti(midnight)
+ if(party&&time>=midnight&&time<fireworksEnd&&!pointer?.reducedMotion)confetti(midnight)
  const parked=kitchen && pickup(kitchenFinish)
  c.restore()
  return parked

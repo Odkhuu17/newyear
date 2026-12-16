@@ -62,10 +62,10 @@ export function sceneSound(audio, master) {
       sceneTimeout = setTimeout(() => clearInterval(timer), 7600);
     } else if (room === 2) {
       // Soft low booms and a short crackle follow the midnight bursts.
-      for (const offset of [0, .35, 1.6, 2.28, 2.96, 4.3, 4.78, 5.4]) {
-        const at = 15 + offset;
-        hiss(145, .32, 1.25, at);
-        hiss(2400, .045, .65, at + .08);
+      for (const offset of [0, .14, .64, .92, 1.2, 1.72, 1.92, 2.16]) {
+        const at = 6 + offset;
+        hiss(145, .32, .65, at);
+        hiss(2400, .045, .32, at + .04);
       }
       function clink() {
         note(1510,.105,.75,.94);
@@ -73,13 +73,21 @@ export function sceneSound(audio, master) {
       }
       // Match the rising ribbons and the final starburst at the shoulders.
       [659,784,988,1175,1319,1568,1976].forEach((hz,i) => {
-        note(hz,.065,.85,3+i*.32);
+        note(hz,.065,.6,2+i*.21);
       });
-      for (const hz of [784,988,1175,1568]) note(hz,.048,.65,5.35);
+      for (const hz of [784,988,1175,1568]) note(hz,.048,.45,3.55);
       sceneTimeout = setTimeout(() => {
         clink();
         timer = setInterval(clink, 800*Math.PI);
-      }, 6000);
+      }, 4000);
+    } else if (room === "shutter") {
+      // Two short mechanical clicks with a softer whir between them.
+      hiss(3200, .65, .065);
+      hiss(850, .48, .11, .008);
+      hiss(5600, .13, .18, .035);
+      hiss(2100, .72, .085, .115);
+      hiss(570, .42, .12, .122);
+      note(265, .13, .08, .12).type = "triangle";
     } else {
       hiss(260,.16,3.2);
       const engine = note(66,.18,3.4);

@@ -55,7 +55,7 @@ function sleigh(ctx, x, y, t) {
 }
 
 // Draw the landscape once per resize.
-export function winterScene(canvas) {
+export function winterScene(canvas, stillTime = null) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const backdrop = document.createElement("canvas");
   const sky = backdrop.getContext("2d");
@@ -76,7 +76,8 @@ export function winterScene(canvas) {
 
   function resize() {
     clearInterval(timer);
-    const { clientWidth, clientHeight } = canvas;
+    const clientWidth = stillTime === null ? canvas.clientWidth : canvas.width;
+    const clientHeight = stillTime === null ? canvas.clientHeight : canvas.height;
     // ResizeObserver fires again when a hidden canvas becomes visible.
     if (!clientWidth || !clientHeight) return;
     const aspect = clientWidth / clientHeight;
@@ -212,7 +213,7 @@ export function winterScene(canvas) {
     let previous = performance.now(), wind = 0;
     function paint() {
       const now = performance.now();
-      const t = (now - start) / 1000;
+      const t = stillTime ?? (now - start) / 1000;
       const dt = Math.min(.1, (now - previous) / 1000);
       previous = now;
       wind += (gust - wind) * (1 - Math.exp(-dt * 7));
@@ -225,7 +226,7 @@ export function winterScene(canvas) {
       });
       ctx.globalAlpha = 1;
       const flight = (t - .6) % 26;
-      if (!reduced.matches && flight >= 0 && flight < 7) {
+      if ((stillTime !== null || !reduced.matches) && flight >= 0 && flight < 7) {
         const x = -68 + (w + 105) * flight / 7;
         sleigh(ctx, x, h * .118 + Math.sin(flight * 2.6), flight);
       }
@@ -240,9 +241,10 @@ export function winterScene(canvas) {
       ctx.globalAlpha = 1;
     }
     paint();
-    if (!reduced.matches) timer = setInterval(paint, 1000 / 20);
+    if (stillTime === null && !reduced.matches) timer = setInterval(paint, 1000 / 20);
   }
 
+  if (stillTime !== null) return resize();
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   window.addEventListener("pointermove", stirSnow, { passive: true });

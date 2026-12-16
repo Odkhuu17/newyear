@@ -227,6 +227,73 @@ button:disabled { cursor: wait; opacity: 0.8; }
 }
 .controls button:first-child { padding: 0 9px; }
 .controls button:hover, .gift-actions button:hover { border-color: #ffd978; }
+.postcard {
+  max-width: 100vw;
+  max-height: 100dvh;
+  border: 0;
+  padding: 24px;
+  background: transparent;
+  color: #462638;
+}
+.postcard::backdrop { background: #060e23ce; backdrop-filter: blur(6px); }
+.photo-print {
+  position: relative;
+  padding: 9px 9px 15px;
+  background: #fff7df;
+  border-radius: 6px;
+  box-shadow: 0 5px #c59c65, 0 12px 24px #02061666;
+}
+.photo-print p { margin: 20px; }
+.photo-print img {
+  display: block;
+  max-width: min(100vw - 66px, 1080px);
+  max-height: max(80px, 100dvh - 140px);
+}
+.photo-close {
+  position: absolute;
+  top: -15px;
+  right: -15px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  background: #182c4b;
+  border: 2px solid #fff7df;
+  color: white;
+  box-shadow: 0 2px 6px #07112677;
+}
+.photo-save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 12px auto 0;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: #982139;
+  color: #fff4d5;
+  font-weight: bold;
+  text-decoration: none;
+  box-shadow: 0 3px #590e27;
+}
+.photo-save svg { color: #ffda74; }
+.photo-save:hover { background: #b62946; }
+.photo-save:focus-visible, .photo-close:focus-visible { outline: 3px solid #ffc34c; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .postcard[open]::backdrop { animation: shutter .38s ease-out; }
+  .postcard[open] .photo-print { animation: photo-in .32s ease-out; }
+}
+@keyframes shutter {
+  from { background-color: #fff9eec9; }
+}
+@keyframes photo-in {
+  from { opacity: 0; transform: translateY(35px) rotate(-5deg) scale(.86); }
+  70% { transform: translateY(-3px) rotate(1deg) scale(1.01); }
+}
 .stage { z-index: 2; display: grid; place-items: center; container-type: size; min-height: 0; }
 .scene-frame { position: relative; width: min(100cqw, 165.51724cqh); aspect-ratio: 960/580; }
 .scene-frame canvas { border: 0; border-radius: 10px; box-shadow: 0 0 0 2px #ffffff24,0 14px 60px #06091f88; }

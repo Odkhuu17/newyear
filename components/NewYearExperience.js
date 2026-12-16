@@ -5,7 +5,7 @@ import { getImageProps } from "next/image";
 import { drawRoad } from "./roadScene";
 import Schedule, { activities } from "./Schedule";
 import Keepsake from "./Keepsake";
-import Invitation, { TapHand, officeZoom } from "./Invitation";
+import Invitation, { Postcard, TapHand, officeZoom } from "./Invitation";
 
 import photo01 from "../public/team-01-pixel.png";
 import photo02 from "../public/team-02-pixel.png";
@@ -31,7 +31,8 @@ let interiorsLoader;
 
 async function loadPortrait(number) {
   const src = photos[number - 1];
-  const { props } = getImageProps({ src, width: 64, height: 64, alt: "" });
+  // Allow for the larger portraits in the 4K postcard.
+  const { props } = getImageProps({ src, width: 192, height: 192, alt: "" });
   const image = new Image();
   image.src = props.src;
   try {
@@ -77,7 +78,7 @@ export default function NewYearExperience() {
     loadInteriors()
       .then(() => active && window.preparePortraits(async (number) => {
         const image = await loadPortrait(number);
-        sources[number - 1] = image.src;
+        sources[number - 1] = image;
         return image;
       }))
       .then(() => {
@@ -99,14 +100,15 @@ export default function NewYearExperience() {
   }
 
   return screen === "journey"
-    ? <Journey {...audioProps} onRestart={restart} />
+    ? <Journey {...audioProps} portraits={portraits} onRestart={restart} />
     : <Invitation {...audioProps} portraits={portraits} assets={assets}
         closing={screen === "closing"} onClosed={() => setScreen("invitation")}
         onOpen={() => setScreen("journey")} />;
 }
 
-function Journey({sound, muted, setMuted, onRestart}) {
+function Journey({sound, muted, setMuted, portraits, onRestart}) {
   const [active, setActive] = useState(0);
+  const [postcard, setPostcard] = useState(null);
   const [travelling, setTravelling] = useState(false);
   const [gift, setGift] = useState(false);
   const giftRef = useRef(null);
@@ -139,7 +141,13 @@ function Journey({sound, muted, setMuted, onRestart}) {
           V10 a8 8 0 0 1 8 -8 Z`);
       });
       resize.observe(border.ownerSVGElement);
-      function showProgress(progress) {
+      let photoStage = null;
+      function showProgress(progress, stage = null) {
+        if (photoStage !== stage) {
+          photoStage = stage;
+          if (stage === "visible") audio?.scene("shutter");
+          setPostcard(stage);
+        }
         border.style.strokeDashoffset = 1 - progress;
         border.style.stroke = progress === 1 ? "#65ffb2" : "#ffca24";
       }
@@ -320,6 +328,7 @@ function Journey({sound, muted, setMuted, onRestart}) {
         <Schedule officeName={officeName} stopRefs={stopRefs} convoyRef={convoyRef} />
       </div>
       {gift && <Keepsake dismiss={() => setGift(false)} />}
+      {postcard && <Postcard portraits={portraits} visible={postcard === "visible"} dismiss={() => setPostcard(null)} />}
     </main>
   );
 }

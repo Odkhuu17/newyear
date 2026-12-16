@@ -77,9 +77,9 @@ function Portrait({ src, index }) {
 
 const lights = ["#ffbd4a", "#ff6a61", "#8affe3", "#ffedaa"];
 
-function PortraitRow({ portraits, start }) {
+function PortraitRow({ portraits, start, ...position }) {
   return (
-    <svg className={styles.portraits} viewBox="0 0 224 56" aria-hidden="true">
+    <svg className={styles.portraits} viewBox="0 0 224 56" aria-hidden="true" {...position}>
       <path d="M0 3Q112 27 224 3" fill="none" stroke="#dbad64" strokeWidth=".9" />
       {Array.from({ length: 22 }, (_, i) => {
         const x = (i + 1) * 224 / 23;
@@ -94,8 +94,8 @@ function PortraitRow({ portraits, start }) {
           </g>
         );
       })}
-      {portraits.slice(start, start + 7).map((src, i) => (
-        <Portrait key={src} src={src} index={start + i} />
+      {portraits.slice(start, start + 7).map((image, i) => (
+        <Portrait key={image.src} src={image.src} index={start + i} />
       ))}
     </svg>
   );
@@ -259,9 +259,33 @@ function ProgramLetter({ onOpen, preview, envelope }) {
   );
 }
 
-function Envelope() {
+function LetterInsert() {
   return (
-    <svg className={styles.envelope} viewBox="0 0 200 128" aria-hidden="true">
+    <g>
+      <defs>
+        <linearGradient id="stationery" x2="0" y2="1">
+          <stop stopColor="#fffef4" />
+          <stop offset=".6" stopColor="#fff0c8" />
+          <stop offset="1" stopColor="#e4ba80" />
+        </linearGradient>
+      </defs>
+      <use href="#lid" transform="translate(0 6) scale(1 -.69)" fill="#a31c37" stroke="#ffcb70" strokeWidth="2" />
+      <path d="M12 2L100-40 188 2" fill="#79122c" stroke="#eeb162" strokeWidth="1" />
+      <g transform="translate(0 17)">
+        <rect x="12" y="-30" width="176" height="100" rx="3" fill="url(#stationery)" stroke="#ffda84" strokeWidth="1.3" />
+        <rect x="16" y="-26" width="168" height="92" rx="1" fill="none" stroke="#c7893c" strokeWidth=".7" />
+        <path d="M19-17v-6h7m148 0h7v6M62 5h30m16 0h30" fill="none" stroke="#ca8c39" />
+        <use href="#spark" transform="translate(100 5) scale(.7)" fill="#c7893c" />
+        <text x="100" y="-5" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="bold"
+          fontSize="14" fill="#982139" textLength="144" lengthAdjust="spacingAndGlyphs">Шинэ жилийн урилга</text>
+      </g>
+    </g>
+  );
+}
+
+function Envelope({ opened = false, ...position }) {
+  return (
+    <svg className={styles.envelope} viewBox={opened ? "0 -60 200 164" : "0 0 200 128"} aria-hidden="true" {...position}>
       <defs>
         <linearGradient id="brassCap">
           <stop stopColor="#95501c" />
@@ -311,24 +335,27 @@ function Envelope() {
           ))}
         </g>
       </defs>
-      <g className={styles.paperPocket}>
+      <g className={styles.paperPocket} transform={opened ? "scale(1 .8)" : undefined}>
       <rect x="1" y="2" width="198" height="125" rx="4" fill="#731337" stroke="#480e30" strokeWidth="2" />
       {/* The inside of the flap unfolds behind the insert. */}
-      <use href="#lid" className={styles.inside} fill="#971434" stroke="#ffbd64" strokeWidth="2" />
+      {!opened && <use href="#lid" className={styles.inside} fill="#971434" stroke="#ffbd64" strokeWidth="2" />}
       </g>
+      {opened && <LetterInsert />}
       <g className={styles.paperPocket}>
+      <g transform={opened ? "scale(1 .8)" : undefined}>
       <path d="M2 4L100 75L198 4V124H2Z" fill="url(#ruby)" stroke="#ef684d" strokeWidth="1.5" />
       <path d="M2 122L98 55H102L198 122V125H2Z" fill="url(#ruby)" stroke="#941638" strokeWidth="2" />
       <path d="M7 11V119H193V11M8 118L100 55L192 118" fill="none" stroke="url(#gold)" strokeWidth="1.4" />
       <path d="M12 94V114H42M158 114H188V94" fill="none" stroke="#ffd278" />
-      <g className={styles.front}>
+      </g>
+      {!opened && <g className={styles.front}>
         <use href="#lid" y="5" fill="#800b2f" opacity=".65" />
         <use href="#lid" fill="url(#ruby)" stroke="#ffb764" strokeWidth="2" strokeLinejoin="round" />
         <path d="M16 8H184L100 69Z" stroke="#ffd582" strokeWidth="1.2" fill="none" />
         <path d="M64 16H90M110 16H136" stroke="#ffb958" />
         <use href="#spark" x="100" y="16" fill="#fff0af" />
-      </g>
-      <g className={styles.seal}>
+      </g>}
+      <g className={styles.seal} transform={opened ? "translate(14 4) scale(.86)" : undefined}>
         <use href="#sprig" transform="translate(83 69)" />
         <use href="#sprig" transform="translate(117 69) scale(-1 1)" />
         <circle cx="100" cy="71" r="24" fill="#78112e" />
@@ -340,15 +367,124 @@ function Envelope() {
             d="M0 0V-14M-4-10L0-6L4-10" stroke="#fff2b2" strokeWidth="1.8" strokeLinecap="round" fill="none" />
         ))}
       </g>
-      <circle className={styles.pulse} cx="100" cy="68" r="24" fill="none" stroke="#fff4bf" strokeWidth="1.6" />
+      {!opened && <circle className={styles.pulse} cx="100" cy="68" r="24" fill="none" stroke="#fff4bf" strokeWidth="1.6" />}
       <g className={styles.glints} fill="#fff4b3">
         <use href="#spark" x="-7" y="17" />
-        <use href="#spark" x="186" y="115" />
+        <use href="#spark" x="186" y={opened ? 91 : 115} />
         <use href="#spark" x="213" y="75" />
-        <use href="#spark" x="19" y="-10" />
+        <use href="#spark" x="19" y={opened ? -28 : -10} />
       </g>
       </g>
     </svg>
+  );
+}
+
+async function createPostcard(artwork, portraits) {
+  const landscape = window.innerWidth > window.innerHeight;
+  const width = landscape ? 3840 : 2160;
+  const height = landscape ? 2160 : 3840;
+  const svg = artwork.cloneNode(true);
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  svg.setAttribute("viewBox", landscape ? "-384 -216 768 432" : "-135 -240 270 480");
+  svg.querySelectorAll(`.${styles.smile}`).forEach(node => node.remove());
+
+  // A standalone SVG needs its own copy of each already decoded portrait.
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 256;
+  const brush = tile.getContext("2d");
+  brush.imageSmoothingQuality = "high";
+  svg.querySelectorAll("image").forEach((node, index) => {
+    brush.clearRect(0, 0, tile.width, tile.height);
+    brush.drawImage(portraits[index], 0, 0, tile.width, tile.height);
+    node.setAttribute("href", tile.toDataURL());
+  });
+  const foreground = new Image();
+  foreground.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  await foreground.decode();
+
+  const sky = document.createElement("canvas");
+  sky.width = width;
+  sky.height = height;
+  winterScene(sky, 4.1);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sky, 0, 0, width, height);
+  ctx.drawImage(foreground, 0, 0);
+  const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+  if (!png) throw new Error("PNG export failed");
+  return png;
+}
+
+export function Postcard({ portraits, visible, dismiss }) {
+  const dialog = useRef(null);
+  const artwork = useRef(null);
+  const [photo, setPhoto] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const modal = dialog.current;
+    modal.showModal();
+    return () => modal.close();
+  }, [visible]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let url;
+    createPostcard(artwork.current, portraits).then(png => {
+      if (cancelled) return;
+      url = URL.createObjectURL(png);
+      setPhoto(url);
+    }).catch(error => {
+      if (!cancelled) {
+        console.error(error);
+        setFailed(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [portraits]);
+
+  return (
+    <dialog ref={dialog} className="postcard" aria-label="Дурсгалын зураг" onCancel={dismiss}
+      onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
+      <div hidden>
+        <svg ref={artwork}>
+          <PortraitRow portraits={portraits} start={0} x="-120" y="-143" width="240" height="60" overflow="visible" />
+          <g transform="translate(0 -10) rotate(-9)">
+            <Envelope opened x="-94" y="-77" width="188" height="154.16" overflow="visible" />
+          </g>
+          <PortraitRow portraits={portraits} start={7} x="-120" y="80" width="240" height="60" overflow="visible" />
+        </svg>
+      </div>
+      <div className="photo-print">
+        <button className="photo-close" type="button" aria-label="Хаах" onClick={dismiss}>
+          <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M4 4l12 12M4 16 16 4" />
+          </svg>
+        </button>
+        {photo ? (
+          <>
+            <img src={photo} alt="Багийн 14 хөргийн дунд нээлттэй дугтуйнаас “Шинэ жилийн урилга” гэсэн гарчиг цухуйна." />
+            <a className="photo-save" href={photo} download="Orange-Planet-2026-12-22.png">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+              </svg>
+              Хадгалах
+            </a>
+          </>
+        ) : (
+          <p role="status">{failed ? "Зураг үүсгэж чадсангүй." : "Зургийг бэлдэж байна…"}</p>
+        )}
+      </div>
+    </dialog>
   );
 }
 
