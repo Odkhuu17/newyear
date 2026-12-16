@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Цаст хот • Шинэ жилийн аялал",
-  description: "Цаст хотын шинэ жилийн интерактив хөтөлбөр.",
+  title: "Шинэ жилийн урилга",
+  description: "Шинэ жилийн баярын урилга",
 };
 
 export default function RootLayout({ children }) {
