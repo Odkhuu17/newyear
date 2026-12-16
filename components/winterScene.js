@@ -1,14 +1,85 @@
-// Draw the landscape once per resize. Only snow and bulbs change each frame.
+// The sleigh and reindeer occupy a narrow strip between the bulbs and portraits.
+function sleigh(ctx, x, y, t) {
+  const gold = "#ffcf62", white = "#fff6dc", red = "#f3394f", fur = "#ce8050";
+  const box = (a, b, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(a), Math.round(b), w, h);
+  };
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  for (let i = 0; i < 17; i++) {
+    const age = (t * 1.4 + i / 17) % 1;
+    const a = 3 - age * 34, b = 5 + Math.sin(i * 9 + age * 4) * age * 9;
+    ctx.globalAlpha = 1 - age;
+    box(a, b, 1, 1, white);
+    if (i % 4 === 0) {
+      box(a - 1, b, 3, 1, gold);
+      box(a, b - 1, 1, 3, white);
+    }
+  }
+  ctx.globalAlpha = 1;
+  // Parcels, hat, beard, mittens and curved runners.
+  box(1, -5, 6, 7, "#4acfaa"); box(3, -5, 1, 6, gold);
+  box(6, -3, 5, 5, gold); box(8, -3, 1, 5, red);
+  box(10, -2, 10, 6, red); box(13, -7, 6, 5, "#ffbd8e");
+  box(11, -9, 7, 3, red); box(9, -9, 4, 1, red);
+  box(8, -9, 2, 2, white); box(11, -7, 9, 1, white);
+  box(17, -5, 1, 1, "#341d36"); box(12, -4, 3, 3, white);
+  box(14, -3, 6, 3, white); box(15, 0, 3, 1, white);
+  box(18, 0, 4, 2, red); box(21, -1, 2, 2, "#39bf99");
+  box(0, 0, 5, 4, red); box(2, 2, 22, 4, "#c71e45");
+  box(3, 2, 22, 1, gold); box(23, 0, 3, 3, gold);
+  box(5, 6, 2, 2, gold); box(19, 6, 2, 2, gold);
+  box(1, 8, 23, 1, gold); box(24, 7, 2, 1, gold); box(26, 5, 1, 2, gold);
+
+  for (let i = 0; i < 2; i++) {
+    const stride = Math.sin(t * 8 - i * 1.4);
+    const a = 32 + i * 19, b = Math.round(stride * 1.5) - i;
+    for (let j = 0; j < 13; j++) {
+      box(a - 9 + j, b + 2 * Math.sin(j / 4), 1, 1, gold);
+    }
+    box(a, b - 1, 10, 4, fur); box(a - 2, b - 2, 3, 2, white);
+    box(a + 7, b - 5, 4, 6, fur); box(a + 8, b - 6, 5, 4, fur);
+    box(a + 11, b - 4, 4, 2, fur); box(a + 11, b - 5, 1, 1, "#221934");
+    box(a + 14, b - 4, 2, 2, i ? "#ff5959" : "#512634");
+    box(a + 6, b - 2, 5, 1, gold);
+    box(a + 8, b - 10, 1, 4, gold); box(a + 5, b - 8, 4, 1, gold);
+    box(a + 5, b - 10, 1, 2, gold); box(a + 10, b - 9, 1, 3, gold);
+    for (const side of [-1, 1]) {
+      const leg = a + 4 + side * 3;
+      box(leg, b + 3, 2, 2, fur);
+      box(leg + side * (1 + stride), b + 5, 2, 2, "#edac66");
+    }
+  }
+  ctx.restore();
+}
+
+// Draw the landscape once per resize.
 export function winterScene(canvas) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const backdrop = document.createElement("canvas");
   const sky = backdrop.getContext("2d");
   const ctx = canvas.getContext("2d");
   let timer;
+  const start = performance.now();
+  let lastX = 0, lastMove = -Infinity;
+  let gust = 0;
+  function stirSnow(event) {
+    if (reduced.matches || event.pointerType === "touch") return;
+    if (event.timeStamp - lastMove < 180 && canvas.clientWidth) {
+      const dx = (event.clientX - lastX) * canvas.width / canvas.clientWidth;
+      gust = Math.max(-54, Math.min(54, gust + dx * .65));
+    }
+    lastX = event.clientX;
+    lastMove = event.timeStamp;
+  }
 
   function resize() {
     clearInterval(timer);
-    const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
+    const { clientWidth, clientHeight } = canvas;
+    // ResizeObserver fires again when a hidden canvas becomes visible.
+    if (!clientWidth || !clientHeight) return;
+    const aspect = clientWidth / clientHeight;
     const h = Math.max(300, Math.round(205 / aspect));
     const w = Math.round(h * aspect);
     canvas.width = backdrop.width = w;
@@ -123,7 +194,8 @@ export function winterScene(canvas) {
 
     const bulbs = [];
     const spans = w < 300 ? 2 : 3;
-    const wire = x => Math.round(2 + 16 * Math.abs(Math.sin(x / w * spans * Math.PI)));
+    const sag = Math.min(16, h * .04);
+    const wire = x => Math.round(2 + sag * Math.abs(Math.sin(x / w * spans * Math.PI)));
     for (let x = 0; x < w; x++) rect(x, wire(x), 1, 2, "#060e24");
     for (let x = 5; x < w; x += 13) {
       const y = wire(x) + 5;
@@ -137,18 +209,33 @@ export function winterScene(canvas) {
     const snow = Array.from({length: Math.round(w * h / 880)}, () => ({
       x: random() * w, y: random() * h, speed: 4 + random() * 10,
     }));
+    let previous = performance.now(), wind = 0;
     function paint() {
-      const t = performance.now() / 1000;
+      const now = performance.now();
+      const t = (now - start) / 1000;
+      const dt = Math.min(.1, (now - previous) / 1000);
+      previous = now;
+      wind += (gust - wind) * (1 - Math.exp(-dt * 7));
+      gust *= Math.exp(-dt * 2.2);
       ctx.drawImage(backdrop, 0, 0);
       ctx.fillStyle = "#fffbdc";
       bulbs.forEach(({x, y}, i) => {
         ctx.globalAlpha = 0.6 + Math.sin(t * 2.5 + i) * 0.4;
         ctx.fillRect(x - 1, y, 2, 3);
       });
-      for (const {x, y, speed} of snow) {
+      ctx.globalAlpha = 1;
+      const flight = (t - .6) % 26;
+      if (!reduced.matches && flight >= 0 && flight < 7) {
+        const x = -68 + (w + 105) * flight / 7;
+        sleigh(ctx, x, h * .118 + Math.sin(flight * 2.6), flight);
+      }
+      for (const flake of snow) {
+        const {y, speed} = flake;
+        flake.x = (flake.x + wind * dt * speed / 10 + w) % w;
+        const x = (flake.x + Math.sin(t + y) * 4 + w) % w;
         const size = speed > 12 ? 2 : 1;
         ctx.globalAlpha = speed / 16;
-        ctx.fillRect(Math.round(x + Math.sin(t + y) * 4), Math.floor((y + t * speed) % h), size, size);
+        ctx.fillRect(Math.round(x), Math.floor((y + t * speed) % h), size, size);
       }
       ctx.globalAlpha = 1;
     }
@@ -158,10 +245,12 @@ export function winterScene(canvas) {
 
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  window.addEventListener("pointermove", stirSnow, { passive: true });
   reduced.addEventListener("change", resize);
   return () => {
     clearInterval(timer);
     observer.disconnect();
+    window.removeEventListener("pointermove", stirSnow);
     reduced.removeEventListener("change", resize);
   };
 }

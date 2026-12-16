@@ -39,6 +39,45 @@ const officePlan=(()=>{
   const finish=Math.max(...routes.map(route=>route.finish))
   return {sx,first,interval,speed,group,routes,finish}
 })()
+// Use the same clock for the digits, the sky outside and the next drive.
+const sceneTimes=[
+ {from:9,to:11,start:officePlan.first,end:officePlan.finish},
+ {from:12,to:17,start:0,end:15},
+ {from:18,to:24,start:0,end:15}
+]
+const skyColors=[
+ // Hour, zenith, low sky, horizon
+ [9, 0x676bad,0xffac99,0xffdfac],
+ [11,0x408acb,0x9edffa,0xffedc4],
+ [13,0x3684d2,0x81d2fa,0xd3f2ff],
+ [16,0x696cbb,0xff9984,0xffda86],
+ [17,0x493f91,0xe46d91,0xffac69],
+ [18,0x242963,0x76559d,0xf2827a],
+ [20,0x10183e,0x283e78,0x5363a2],
+ [24,0x080f2f,0x192b54,0x354279]
+]
+function sceneLighting(room,time,target=room,travel=0){
+ const {from,to,start,end}=sceneTimes[room]
+ const progress=Math.min(1,Math.max(0,(time-start)/(end-start)))
+ const current=from+(to-from)*progress
+ const hour=current+(sceneTimes[target].from-current)*travel
+ const index=skyColors.findIndex(row=>row[0]>=hour)
+ const a=skyColors[Math.max(0,index-1)],b=skyColors[index]
+ const blend=index?(hour-a[0])/(b[0]-a[0]):0
+ const colors=[1,2,3].map(i=>{
+  const rgb=[16,8,0].map(shift=>{
+   const low=(a[i]>>shift)&255,high=(b[i]>>shift)&255
+   return Math.round(low+(high-low)*blend)
+  })
+  return 'rgb('+rgb.join(',')+')'
+ })
+ function gradient(top,bottom){
+  const sky=c.createLinearGradient(0,top,0,bottom)
+  sky.addColorStop(0,colors[0]);sky.addColorStop(.66,colors[1]);sky.addColorStop(1,colors[2])
+  return sky
+ }
+ return {hour,progress,gradient,night:Math.min(1,Math.max(0,(hour-15)/3.5))}
+}
 // The curbside pickup and the road scene share the same 56 x 30 sprite.
 function drawXLVan(x,y,color,scale=1){
   const night='#101b34',ice='#eff8ff',gold='#ffd253'
@@ -66,7 +105,8 @@ function drawXLVan(x,y,color,scale=1){
 function interior(room,time,pointer,onProgress){
  const ink='#181b35',ice='#d8f1ff',cream='#fff3ce',red='#ed5963',amber='#ffc65c',teal='#41cfb9'
  const kitchen=room===1,party=room===2
- const midnight=15
+ const lightOutside=sceneLighting(room,time)
+ const midnight=sceneTimes[2].end
  const changeStart=3,changeDuration=3,toastStart=changeStart+changeDuration
  const phase=party?Math.max(0,Math.min(1,(time-changeStart)/changeDuration)):0
  const changing=phase>0&&phase<1
@@ -163,14 +203,14 @@ function interior(room,time,pointer,onProgress){
   c.restore()
   return parked
  }
- const mealStart=11,mealCycle=8,kitchenFinish=15
+ const mealStart=11,mealCycle=8,kitchenFinish=sceneTimes[1].end
  const walkers=[]
  const table={x:19,y:46,s:.295},island={x:129,y:52,s:.28}
  const transfer=id=>Math.min(1,Math.max(0,(time-7-(id<6?id:id===6?0:id===7?5:id-8)*.24)/2.7))
  const seats=[]
  if(kitchen){
   studio()
-  sceneClock(12,17,0,kitchenFinish)
+  sceneClock()
   meal()
  }else{
   restaurant()
@@ -180,7 +220,7 @@ function interior(room,time,pointer,onProgress){
    c.restore()
   }
   midnightShow()
-  sceneClock(18,24,0,midnight)
+  sceneClock()
  }
  function restaurant(){
  r(0,0,240,145,'#64364b')
@@ -191,9 +231,10 @@ function interior(room,time,pointer,onProgress){
   for(let x=y%16*3;x<240;x+=46)r(x,y,1,8,'#452e43')
  }
  r(0,94,240,5,ink)
+ const evening=lightOutside.gradient(16,68)
  for(let j=0;j<3;j++){
   let x=8+76*j
-  r(x,14,72,63,ink);r(x+2,16,68,58,'#192b54')
+  r(x,14,72,63,ink);r(x+2,16,68,58,evening)
   c.save();c.beginPath();c.rect(x+2,16,68,58);c.clip()
   for(let k=0;k<7;k++){
    const h=13+(k*13+j*17)%26
@@ -290,16 +331,16 @@ function interior(room,time,pointer,onProgress){
    circle(a,41,8,brass);circle(a,41,7,'#8e7267')
    line(a-4,43,a+2,36,'#ccb4a3',2)
   }
-  // Evening light in the two arched windows.
+  const outside=lightOutside.gradient(28,53)
   for(const x of [64,113]){
-   circle(x,37,9,'#405997');r(x-9,37,19,21,'#405997')
+   circle(x,37,9,outside);r(x-9,37,19,21,outside)
    for(let i=0;i<5;i++){
     const h=6+(i*7+x)%10
     r(x-9+i*4,57-h,3,h,'#243963')
-    for(let y=59-h;y<56;y+=3)r(x-8+i*4,y,1,1,amber)
+    for(let y=59-h;y<56;y+=3)r(x-8+i*4,y,1,1,lightOutside.night>(y%5)/8?amber:'#74aed8')
    }
    r(x,28,1,30,'#263757');r(x-9,41,19,1,'#263757')
-   glow(x,58,21,'#80baff44')
+   glow(x,46,30,lightOutside.night>.4?'#ffad6533':'#80baff33')
   }
   r(76,35,25,15,dark);r(77,36,23,13,'#211c25')
   line(78,37,82,41,'#43363b')
@@ -345,10 +386,68 @@ function interior(room,time,pointer,onProgress){
   r(91,10,66,12,'#705856');r(92,10,61,10,'#c2afa8')
   const dusk=c.createLinearGradient(0,0,0,145)
   dusk.addColorStop(0,'#384c9d44');dusk.addColorStop(.55,'#4261bb12');dusk.addColorStop(1,'#28498e6b')
-  r(-22,0,240,145,dusk);glow(132,50,42,'#ffbd5955')
+  c.save()
+  c.globalAlpha=.22+lightOutside.night
+  r(-22,0,240,145,dusk)
+  c.restore()
+  glow(132,50,42,'#ffbd5955')
   reflections(110)
   r(98,10,34,10,'#e1d3c8');r(94,21,59,3,dark);r(101,22,45,1,light)
   c.restore()
+ }
+ // The two pot rims are at (153, 133) and (247, 133) on the island.
+ function kitchenSurprises(){
+  const left=island.x+153*island.s,right=island.x+247*island.s
+  const rim=island.y+133*.38
+  const toss=(time-1.1)/1.65
+  if(toss>=0&&toss<1){
+   const x=left+(right-left)*toss,y=rim-3-4*51*toss*(1-toss)
+   c.save();c.translate(Math.round(x),Math.round(y));c.rotate((toss-.5)*1.5)
+   r(-4,-4,8,9,'#912435');r(-5,-3,10,7,'#912435')
+   r(-4,-3,8,6,'#ff493a');r(-3,3,6,1,'#ea3936')
+   r(-3,-2,2,1,cream);r(-2,0,1,2,ink);r(2,0,1,2,ink)
+   r(-3,-5,6,2,'#268246');r(0,-7,2,3,'#68c34b')
+   c.restore()
+   if(toss>.34&&toss<.68){spark(x-9,y+2);spark(x+9,y-5)}
+  }
+  const splash=(time-2.75)/.55
+  if(splash>=0&&splash<1){
+   for(let i=-3;i<=3;i++){
+    const y=rim-4*splash*(1-splash)*(13-Math.abs(i)*2)
+    r(right+i*4*splash,y,2,2,i%2?amber:cream)
+   }
+  }
+  const pop=(time-4)/1.45
+  if(pop>=0&&pop<=1){
+   const lift=4*pop*(1-pop)
+   c.save();c.translate(Math.round(left),Math.round(rim-1-47*lift))
+   c.rotate(Math.sin(pop*4*Math.PI)*lift*.38)
+   r(-7,-1,15,2,ink);r(-6,-2,13,2,'#a7c4d2')
+   r(-4,-3,9,2,ice);r(-2,-5,5,2,ink);r(-4,-2,4,1,'#fff')
+   c.restore()
+  }
+  for(let i=0;i<3;i++){
+   const age=(time-4.25-i*.38)/1.85
+   if(age<0||age>1)continue
+   const y=rim-5-age*61
+   const x=left+Math.sin(age*6+i*2)*Math.min(7,age*age*20)
+   c.save()
+   c.globalAlpha=Math.min(1,age*5,(1-age)*5)
+   // Let the steam curl between the chefs before it forms a heart.
+   if(y>81){
+    r(x,y,2,4,cream)
+    c.restore()
+    continue
+   }
+   c.globalCompositeOperation='screen'
+   glow(x,y,9,'#ff6b8d88')
+   c.globalCompositeOperation='source-over'
+   r(x-4,y-3,3,2,cream);r(x+1,y-3,3,2,cream)
+   for(let j=0;j<5;j++)r(x-5+j,y-1+j,10-2*j,1,cream)
+   r(x-3,y-2,2,1,red);r(x+1,y-2,2,1,red)
+   for(let j=0;j<3;j++)r(x-3+j,y-1+j,6-2*j,1,red)
+   c.restore()
+  }
  }
  function head(id,tilt,cooking){
   const {portrait:image,height,photo}=staff[id]
@@ -710,18 +809,17 @@ function interior(room,time,pointer,onProgress){
   }
   c.restore()
  }
- function sceneClock(startHour,endHour,first,finish,sx=1){
+ function sceneClock(sx=1){
   c.save()
   c.translate(120,1)
   c.scale(.5/sx,.5)
   r(-27,-1,54,22,'#080d1c')
   r(-26,0,52,20,'#48516a')
-  const progress=Math.max(0,Math.min(1,(time-first)/(finish-first)))
-  onProgress?.(progress)
+  onProgress?.(lightOutside.progress)
   r(-24,2,48,16,'#210d17')
   // Seven segments in order: top, upper right, lower right, bottom,
   // lower left, upper left and middle.
-  const minutes=startHour*60+Math.floor(progress*(endHour-startHour)*60)
+  const minutes=Math.floor(lightOutside.hour*60)
   const hours=Math.floor(minutes/60)%24
   const masks=[63,6,91,79,102,109,125,7,127,111]
   const segments=[[1,4,6,2],[6,5,2,5],[6,10,2,5],[1,14,6,2],[0,10,2,5],[0,5,2,5],[1,9,6,2]]
@@ -773,13 +871,12 @@ function interior(room,time,pointer,onProgress){
  function office(){
   // Square plan assumed from the sketch. The clear floor is 10 m × 10 m.
   const {sx,first,interval}=officePlan
-  const sunset=c.createLinearGradient(0,0,0,108)
-  sunset.addColorStop(0,'#273862');sunset.addColorStop(.52,'#b46580');sunset.addColorStop(.85,'#ff9c60');sunset.addColorStop(1,'#ffde9a')
-  r(0,0,240,145,sunset)
-  glow(216,76,25,'#ffbf7488')
+  r(0,0,240,145,lightOutside.gradient(0,108))
+  const sunX=212+13*lightOutside.progress,sunY=72-47*lightOutside.progress
+  glow(sunX,sunY,25,'#ffbf7499')
   for(let y=-8;y<=8;y++){
    const w=Math.round(Math.sqrt(68-y*y))
-   r(216-w,76+y,w*2,1,'#ffe6aa')
+   r(sunX-w,sunY+y,w*2,1,'#fff2bc')
   }
   for(let i=0;i<24;i++){
    const x=i*11,h=16+(17*i)%54
@@ -809,7 +906,7 @@ function interior(room,time,pointer,onProgress){
    r(x+1,y+1,w-2,h-2,'#df9b62');r(x+1,y+1,w-2,1,'#ffcf8d')
    for(let k=6;k<h-2;k+=5)r(x+2,y+k,w-4,1,'#cb8455')
   }
-  sceneClock(9,11,first,officePlan.finish,sx)
+  sceneClock(sx)
   top(144,10,34,34);top(176,29,60,15)
   r(174,31,6,12,'#df9b62')
   top(4,81,47,18);top(81,79,134,22)
@@ -955,6 +1052,7 @@ function interior(room,time,pointer,onProgress){
   c.translate(handX+(table.x+px*table.s-handX)*lower,handY+(table.y+py*.39-handY)*lower)
   c.scale(table.s,.39);serving(0,0,id);c.restore()
  }
+ if(kitchen&&time<7&&!pointer?.reducedMotion)kitchenSurprises()
  if(party&&time>=toastStart&&time<midnight)confetti(toastStart)
  if(party&&time>=midnight&&time<midnight+8&&!pointer?.reducedMotion)confetti(midnight)
  const parked=kitchen && pickup(kitchenFinish)

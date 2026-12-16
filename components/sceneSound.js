@@ -81,10 +81,10 @@ export function sceneSound(audio, master) {
         timer = setInterval(clink, 800*Math.PI);
       }, 6000);
     } else {
-      hiss(260,.16,1.95);
-      const engine = note(66,.18,2.1);
+      hiss(260,.16,3.2);
+      const engine = note(66,.18,3.4);
       engine.type = "triangle";
-      engine.frequency.linearRampToValueAtTime(115,audio.currentTime+1.7);
+      engine.frequency.linearRampToValueAtTime(115,audio.currentTime+2.8);
     }
     stop = () => {
       clearInterval(timer);

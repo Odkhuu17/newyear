@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
+import { drawRoad } from "./roadScene";
 import Schedule, { activities } from "./Schedule";
 import Keepsake from "./Keepsake";
 import Invitation, { TapHand, officeZoom } from "./Invitation";
@@ -179,45 +180,6 @@ function Journey({sound, muted, setMuted, onRestart}) {
         updateUi();
       };
 
-      const drawLoading = (progress) => {
-        const night = "#101b34";
-        const ice = "#eff8ff";
-        const gold = "#ffd253";
-        window.box(0, 0, 960, 580, night);
-        context.save();
-        context.scale(4, 4);
-        for (let index = 0; index < 90; index += 1) {
-          window.box(
-            (index * 83 + 240 - Math.floor(progress * 90)) % 240,
-            (index * 43 + Math.floor(progress * (20 + (index % 40)))) % 145,
-            1,
-            1,
-            "#b5d3ff77",
-          );
-        }
-        for (let i=0;i<13;i++) {
-          const x = (i*23 + 299 - Math.floor(progress*75))%299-24;
-          const height = 12+(i*17)%35;
-          window.box(x,86-height,21,height,"#233b5b");
-          for (let y=4;y<height;y+=6) window.box(x+4,86-height+y,3,2,(i+y)%3 ? "#48688c" : gold);
-          window.box(x,85-height,21,2,"#bfd8ee");
-        }
-        window.box(0, 86, 240, 2, ice);
-        window.box(0, 88, 240, 13, "#304563");
-        window.box(0, 101, 240, 2, ice);
-        for (let index = 0; index < 12; index += 1) {
-          window.box(index * 24 - (Math.floor(progress * 240) % 24), 94, 12, 1, ice);
-        }
-
-        const shift = Math.round(46 * (progress - 0.5));
-        for (const [x, color] of [[53 + shift, ice], [132 + shift, gold]]) {
-          window.drawXLVan(x, 61 + Math.round(Math.sin(progress * 38 + x * .1)), color);
-        }
-        window.box(50, 116, 140, 2, "#384a68");
-        window.box(50, 116, Math.round(140 * progress), 2, gold);
-        context.restore();
-      };
-
       const pointer = { giftHover: 0, vanLift: [0, 0], reducedMotion: reducedMotion.matches };
       function drawRoom(index, seconds, zoom=1) {
         context.save();
@@ -242,7 +204,9 @@ function Journey({sound, muted, setMuted, onRestart}) {
           const lift = Number(hoveredVan.current === i);
           pointer.vanLift[i] += (lift - pointer.vanLift[i]) * (1 - Math.exp(-elapsed / 65));
         }
-        const progress = Math.max(0, (now - started) / 2000);
+        pointer.reducedMotion = reducedMotion.matches;
+        const duration = reducedMotion.matches ? 500 : 3400;
+        const progress = Math.max(0, (now - started) / duration);
         if (room !== target && progress >= 1) {
           room = target;
           entered = now;
@@ -252,7 +216,7 @@ function Journey({sound, muted, setMuted, onRestart}) {
         if (room === target) {
           drawRoom(room, seconds);
         } else {
-          const edge = reducedMotion.matches ? 0 : .18;
+          const edge = reducedMotion.matches ? 0 : .1;
           if (progress < edge || progress > 1-edge) {
             const leaving = progress < edge;
             const amount = (leaving ? progress : 1-progress) / edge;
@@ -262,7 +226,10 @@ function Journey({sound, muted, setMuted, onRestart}) {
             window.box(0,0,960,580,"#101b34");
             context.globalAlpha = 1;
           } else {
-            drawLoading((progress-edge)/(1-2*edge));
+            const drive = (progress - edge) / (1 - 2 * edge);
+            const departure = (started - entered + edge * duration) / 1000;
+            const light = window.sceneLighting(room, departure, target, drive);
+            drawRoad(context, drive, light, reducedMotion.matches);
           }
           if (!convoy.hidden) {
             const position = room + (target - room) * progress;
