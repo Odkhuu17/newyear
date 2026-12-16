@@ -1,6 +1,6 @@
 export const activities = ["Оффист цуглах", "Хамтдаа хоол хийх", "Баярын үдэш"];
 export const times = ["09:00", "12:00 – 17:00", "18:00 – 00:00"];
-export const dressCode = "Хувцаслалт: cocktail dress";
+export const dressCode = "Хувцаслалт: Cocktail dress";
 
 function Office() {
   return <>

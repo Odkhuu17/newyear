@@ -111,11 +111,47 @@ export function officeZoom(bounds) {
 
 function ProgramLetter({ onOpen, preview, envelope }) {
   const paper = useRef(null);
+  const letter = useRef(null);
+  const [unfolded, setUnfolded] = useState(false);
+  const [showHint, setShowHint] = useState(false);
   const [entering, setEntering] = useState(false);
 
   useLayoutEffect(() => {
+    if (!unfolded) return;
+    const container = letter.current;
     const sheet = paper.current;
-    if (!sheet.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let contentEnd = 0;
+    const update = () => setShowHint(container.scrollTop + container.clientHeight < contentEnd - 1);
+    const observer = new ResizeObserver(() => {
+      // Only prompt when some content is hidden, excluding the paper's bottom margin.
+      const top = parseFloat(getComputedStyle(container).paddingTop);
+      const bottom = parseFloat(getComputedStyle(sheet).paddingBottom);
+      contentEnd = top + sheet.offsetHeight - bottom;
+      update();
+    });
+    observer.observe(container);
+    observer.observe(sheet);
+    container.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      container.removeEventListener("scroll", update);
+    };
+  }, [unfolded]);
+
+  function scrollDown() {
+    const container = letter.current;
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
+
+  useLayoutEffect(() => {
+    const sheet = paper.current;
+    if (!sheet.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setUnfolded(true);
+      return;
+    }
 
     const pocket = envelope.current.getBoundingClientRect();
     const page = sheet.getBoundingClientRect();
@@ -145,6 +181,7 @@ function ProgramLetter({ onOpen, preview, envelope }) {
       { offset: .68, transform: lift(-22 * unit, liftedScale), clipPath: clear, easing: "cubic-bezier(.2,.7,.25,1)" },
       { transform: "translate(0px, 0px) rotate(0deg) translateY(0px) scale(1)", clipPath: clear },
     ], { delay: 310, duration: 1330, fill: "backwards" });
+    animation.onfinish = () => setUnfolded(true);
     return () => animation.cancel();
   }, [envelope]);
 
@@ -170,7 +207,14 @@ function ProgramLetter({ onOpen, preview, envelope }) {
   }, [entering, onOpen]);
 
   return (
-    <section className={styles.programLetter} data-entering={entering} aria-labelledby="letter-heading">
+    <section ref={letter} className={styles.programLetter} data-entering={entering} aria-labelledby="letter-heading">
+      {showHint && !entering && (
+        <button type="button" className={styles.scrollHint} onClick={scrollDown} aria-label="Захианы төгсгөл рүү гүйлгэх">
+          <svg width="23" height="23" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="m3 3 6 5 6-5M3 9l6 5 6-5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      )}
       <div ref={paper} className={styles.paper}>
         <h1 id="letter-heading">Шинэ жилийн урилга</h1>
         <div className={styles.divider} aria-hidden="true">✦</div>
